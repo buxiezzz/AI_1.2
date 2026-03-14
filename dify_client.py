@@ -39,7 +39,7 @@ class DifyClient:
             data=data,
             timeout=self.timeout,
         )
-        if resp.status_code != 200:
+        if resp.status_code not in (200, 201):
             raise DifyAPIError(
                 f"文件上传失败 [{resp.status_code}]: {resp.text[:200]}"
             )

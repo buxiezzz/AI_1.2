@@ -9,6 +9,7 @@ import base64
 from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as st_components
 import pandas as pd
 from PIL import Image
 
@@ -21,6 +22,20 @@ from utils import (
     results_to_dataframe,
     df_to_excel_bytes,
 )
+import database as db
+
+# 应用启动时初始化数据库
+db.init_db()
+
+
+# ─────────────────────────────────────────────
+# 辅助函数与回调
+# ─────────────────────────────────────────────
+def on_btn_click_reset_cache(cache_keys: list):
+    """按钮点击回调：手动清除 session_state 中的缓存键"""
+    for k in cache_keys:
+        if k in st.session_state:
+            del st.session_state[k]
 
 # ─────────────────────────────────────────────
 # 页面配置
@@ -308,10 +323,49 @@ hr { border-color: rgba(0, 0, 0, 0.06) !important; }
     color: #0056B3 !important;
     border-radius: 12px !important;
 }
+
+/* ── 隐藏 Streamlit 顶部工具栏 (Deploy 按鈕 + 三点菜单) ── */
+#MainMenu { visibility: hidden !important; }
+[data-testid="stStatusWidget"] { visibility: hidden !important; }
+/* [data-testid="stToolbar"] { display: none !important; } */
+/* header[data-testid="stHeader"] > div:last-child { display: none !important; } */
+button[title="View app in Streamlit Community Cloud"] { display: none !important; }
+/* ── 防止 dataframe 滚动逗出到页面 ── */
+[data-testid="stDataFrame"] {
+    overscroll-behavior: contain !important;
+}
+[data-testid="stDataFrame"] > div {
+    overscroll-behavior: contain !important;
+}
+[data-testid="stDataFrame"] iframe {
+    overscroll-behavior: contain !important;
+}
 </style>
 """
 
 st.markdown(GLASS_CSS, unsafe_allow_html=True)
+
+# 阻止 dataframe 滚动事件冲出容器
+st_components.html("""
+<script>
+(function() {
+    function lockDataframeScroll() {
+        var frames = window.parent.document.querySelectorAll('[data-testid="stDataFrame"]');
+        frames.forEach(function(el) {
+            if (!el.dataset.scrollLocked) {
+                el.dataset.scrollLocked = '1';
+                el.addEventListener('wheel', function(e) {
+                    e.stopPropagation();
+                }, { passive: false });
+            }
+        });
+    }
+    var observer = new MutationObserver(lockDataframeScroll);
+    observer.observe(window.parent.document.body, { childList: true, subtree: true });
+    lockDataframeScroll();
+})();
+</script>
+""", height=0)
 
 # ─────────────────────────────────────────────
 # 辅助渲染函数
@@ -402,7 +456,7 @@ def render_sidebar():
 
         # ── 关于 ──
         st.markdown("### ℹ️ 关于")
-        st.caption("版本：v1.0.0")
+        st.caption("版本：v1.1.0")
         st.caption("内网专用 | 数据不出局域网")
 
 
@@ -435,7 +489,19 @@ def process_single_file(uploaded_file, demo_mode: bool) -> dict:
                 pdf_dpi=pdf_cfg.get("dpi", 200),
                 pdf_pages=pdf_cfg.get("pages", "first"),
             )
-            result = parse_dify_response(raw, filename)
+            rates_cfg = st.session_state.get("rates_config", {})
+            result = parse_dify_response(
+                raw, filename, 
+                lib_mat=st.session_state.get("lib_materials"),
+                lib_mach=st.session_state.get("lib_machining"),
+                lib_out=st.session_state.get("lib_outsource"),
+                rates=rates_cfg
+            )
+            # 保存原始响应用于预览
+            result["_raw_response"] = raw
+            
+            # 静默将核价结果写入历史
+            db.save_pricing_record(result)
             return result
         except Exception as e:
             return {
@@ -542,75 +608,142 @@ def render_detail_card(result: dict):
 
     st.markdown("<br>", unsafe_allow_html=True)
 
-    # ── 特征信息 ──
-    left_col, right_col = st.columns(2)
-    with left_col:
-        st.markdown("""
-        <div class="detail-card">
-            <div class="detail-card-title">📋 图纸特征</div>
-        """, unsafe_allow_html=True)
-        feature_rows = [
-            ("材料",     material),
-            ("表面处理", surface),
-            ("主要工序", process),
-        ]
-        for k, v in feature_rows:
+    # ── 费用分项明细（全宽展示） ──
+    st.markdown("""
+    <div class="detail-card">
+        <div class="detail-card-title">💰 费用分项明细</div>
+    """, unsafe_allow_html=True)
+
+    # ── A. 材料费明细 ──
+    mat_cost = detail.get("raw_material_cost", 0) or 0
+    mat_spec = detail.get("material_spec") or material or "-"
+    weight   = detail.get("weight") or "-"
+    mat_rate = detail.get("mat_rate") or "-"
+
+    st.markdown(f"""
+    <div class="detail-row" style="background:#f0f9ff; border-radius:6px; padding:6px 12px; margin-bottom:4px;">
+        <span class="detail-key" style="font-weight:600; font-size:1.05em;">📦 材料费</span>
+        <span class="detail-val" style="font-weight:600; color:#0056B3; font-size:1.05em;">¥ {mat_cost:,.2f}</span>
+    </div>
+    <div class="detail-row" style="padding-left:20px;">
+        <span class="detail-key">材质</span>
+        <span class="detail-val">{mat_spec}</span>
+    </div>
+    <div class="detail-row" style="padding-left:20px;">
+        <span class="detail-key">重量</span>
+        <span class="detail-val">{weight}</span>
+    </div>
+    <div class="detail-row" style="padding-left:20px;">
+        <span class="detail-key">材料单价</span>
+        <span class="detail-val">{mat_rate}</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # ── B. 加工费明细 ──
+    mach_cost = detail.get("machining_cost", 0) or 0
+    hours     = detail.get("hours") or "-"
+
+    st.markdown(f"""
+    <div class="detail-row" style="background:#fff7ed; border-radius:6px; padding:6px 12px; margin-bottom:4px; margin-top:10px;">
+        <span class="detail-key" style="font-weight:600; font-size:1.05em;">⚙️ 加工费</span>
+        <span class="detail-val" style="font-weight:600; color:#C05621; font-size:1.05em;">¥ {mach_cost:,.2f}</span>
+    </div>
+    <div class="detail-row" style="padding-left:20px;">
+        <span class="detail-key">总工时</span>
+        <span class="detail-val">{hours}</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # 各工位明细
+    mach_breakdown = detail.get("machining_breakdown")
+    if mach_breakdown and isinstance(mach_breakdown, list):
+        for mb in mach_breakdown:
             st.markdown(f"""
-            <div class="detail-row">
-                <span class="detail-key">{k}</span>
-                <span class="detail-val">{v or '-'}</span>
+            <div class="detail-row" style="padding-left:28px;">
+                <span class="detail-key">• {mb.get('station', '-')}</span>
+                <span class="detail-val">{mb.get('hours', 0)}h × ¥{mb.get('rate', 0)}/h = ¥{mb.get('cost', 0):,.2f}</span>
             </div>
             """, unsafe_allow_html=True)
-        st.markdown("</div>", unsafe_allow_html=True)
 
-    with right_col:
-        st.markdown("""
-        <div class="detail-card">
-            <div class="detail-card-title">💰 费用分项</div>
-        """, unsafe_allow_html=True)
-        if detail:
-            cost_rows = [
-                ("原材料成本", f"¥ {detail.get('raw_material_cost', '-'):,.2f}" if detail.get('raw_material_cost') else '-'),
-                ("加工费用",   f"¥ {detail.get('machining_cost', '-'):,.2f}" if detail.get('machining_cost') else '-'),
-                ("表面处理费", f"¥ {detail.get('surface_cost', '-'):,.2f}" if detail.get('surface_cost') else '-'),
-                ("管理费用",   f"¥ {detail.get('overhead', '-'):,.2f}" if detail.get('overhead') else '-'),
-            ]
-        else:
-            cost_rows = [("⚠️ 暂无分项数据", "请确认 Dify 工作流已配置分项输出")]
-        for k, v in cost_rows:
-            st.markdown(f"""
-            <div class="detail-row">
-                <span class="detail-key">{k}</span>
-                <span class="detail-val">{v}</span>
-            </div>
-            """, unsafe_allow_html=True)
-        st.markdown("</div>", unsafe_allow_html=True)
+    # ── C. 外加工/表面处理费 ──
+    surf_cost = detail.get("surface_cost", 0) or 0
+    surf_rate = detail.get("surf_rate") or "-"
 
-    # ── 技术规格（如有）──
-    if detail:
-        spec_items = {
-            "材料规格": detail.get("material_spec"),
-            "公差要求": detail.get("tolerance"),
-            "粗糙度":   detail.get("roughness"),
-            "重量":     detail.get("weight"),
-        }
-        if any(spec_items.values()):
-            st.markdown("""
-            <div class="detail-card">
-                <div class="detail-card-title">🔧 技术规格</div>
-            """, unsafe_allow_html=True)
-            for k, v in spec_items.items():
-                if v:
-                    st.markdown(f"""
-                    <div class="detail-row">
-                        <span class="detail-key">{k}</span>
-                        <span class="detail-val">{v}</span>
-                    </div>
-                    """, unsafe_allow_html=True)
-            st.markdown("</div>", unsafe_allow_html=True)
+    st.markdown(f"""
+    <div class="detail-row" style="background:#fef3f2; border-radius:6px; padding:6px 12px; margin-bottom:4px; margin-top:10px;">
+        <span class="detail-key" style="font-weight:600; font-size:1.05em;">🎨 外加工/表面处理费</span>
+        <span class="detail-val" style="font-weight:600; color:#B91C1C; font-size:1.05em;">¥ {surf_cost:,.2f}</span>
+    </div>
+    <div class="detail-row" style="padding-left:20px;">
+        <span class="detail-key">表面处理</span>
+        <span class="detail-val">{surface or '-'}</span>
+    </div>
+    <div class="detail-row" style="padding-left:20px;">
+        <span class="detail-key">表面单价</span>
+        <span class="detail-val">{surf_rate}</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("</div>", unsafe_allow_html=True)
 
     if notes and "演示" not in str(notes):
         st.caption(f"📝 备注：{notes}")
+
+    # ── 新增：开发者调试 (原始响应数据) ──
+    raw_resp = result.get("_raw_response")
+    if raw_resp:
+        with st.expander("🛠️ Dify 原始响应数据 (调试用)"):
+            st.json(raw_resp)
+
+
+def export_detail_excel(result: dict) -> bytes:
+    """将单件核价的详细费用明细导出为 Excel 字节流"""
+    detail = result.get("_detail", {})
+    rows = []
+
+    # 基础信息
+    rows.append({"分类": "基础信息", "项目": "零件名称", "参数": result.get("part_name", "-"), "金额(元)": ""})
+    rows.append({"分类": "基础信息", "项目": "图纸文件", "参数": result.get("file_name", "-"), "金额(元)": ""})
+    rows.append({"分类": "基础信息", "项目": "数量", "参数": result.get("quantity", 1), "金额(元)": ""})
+    rows.append({"分类": "", "项目": "", "参数": "", "金额(元)": ""})
+
+    # 材料费
+    rows.append({"分类": "📦 材料费", "项目": "材质", "参数": detail.get("material_spec", "-"), "金额(元)": ""})
+    rows.append({"分类": "", "项目": "重量", "参数": detail.get("weight", "-"), "金额(元)": ""})
+    rows.append({"分类": "", "项目": "材料单价", "参数": detail.get("mat_rate", "-"), "金额(元)": ""})
+    rows.append({"分类": "", "项目": "材料费小计", "参数": "", "金额(元)": detail.get("raw_material_cost", 0)})
+    rows.append({"分类": "", "项目": "", "参数": "", "金额(元)": ""})
+
+    # 加工费
+    mach_breakdown = detail.get("machining_breakdown", [])
+    rows.append({"分类": "⚙️ 加工费", "项目": "总工时", "参数": detail.get("hours", "-"), "金额(元)": ""})
+    for mb in mach_breakdown:
+        rows.append({
+            "分类": "",
+            "项目": f"  {mb.get('station', '-')}",
+            "参数": f"{mb.get('hours', 0)}h × ¥{mb.get('rate', 0)}/h",
+            "金额(元)": mb.get("cost", 0)
+        })
+    rows.append({"分类": "", "项目": "加工费小计", "参数": "", "金额(元)": detail.get("machining_cost", 0)})
+    rows.append({"分类": "", "项目": "", "参数": "", "金额(元)": ""})
+
+    # 外加工/表面处理费
+    rows.append({"分类": "🎨 外加工/表面处理", "项目": "表面处理", "参数": result.get("surface_treatment", "-"), "金额(元)": ""})
+    rows.append({"分类": "", "项目": "表面单价", "参数": detail.get("surf_rate", "-"), "金额(元)": ""})
+    rows.append({"分类": "", "项目": "表面处理费小计", "参数": "", "金额(元)": detail.get("surface_cost", 0)})
+    rows.append({"分类": "", "项目": "", "参数": "", "金额(元)": ""})
+
+    # 合计
+    rows.append({"分类": "💰 合计", "项目": "零件单价", "参数": "", "金额(元)": result.get("unit_price", 0)})
+    total = (result.get("unit_price") or 0) * (result.get("quantity") or 1)
+    rows.append({"分类": "", "项目": "总价", "参数": f"× {result.get('quantity', 1)} 件", "金额(元)": round(total, 2)})
+
+    df = pd.DataFrame(rows)
+    output = io.BytesIO()
+    with pd.ExcelWriter(output, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False, sheet_name="核价明细")
+    return output.getvalue()
+
 
 
 # ─────────────────────────────────────────────
@@ -673,11 +806,26 @@ def tab_single_pricing():
         result = st.session_state[cache_key]
         render_detail_card(result)
 
+        # 导出费用明细按钮
+        detail_bytes = export_detail_excel(result)
+        part_name = result.get("part_name") or "零件"
+        st.download_button(
+            label="📥 导出核价明细 (Excel)",
+            data=detail_bytes,
+            file_name=f"核价明细_{part_name}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+            key="export_single_detail",
+        )
+
         # 重新核价按钮
-        if st.button("🔄 重新核价", key="redo_single", use_container_width=True):
-            if cache_key in st.session_state:
-                del st.session_state[cache_key]
-            st.rerun()
+        st.button(
+            "🔄 重新核价", 
+            key="redo_single", 
+            use_container_width=True,
+            on_click=on_btn_click_reset_cache,
+            args=([cache_key],)
+        )
 
         st.markdown('</div>', unsafe_allow_html=True)
 
@@ -751,12 +899,13 @@ def tab_batch_bom():
         )
     with col_reset:
         if already_done:
-            if st.button("🗑️ 清空结果", use_container_width=True, key="batch_reset"):
-                for f in uploaded_files:
-                    k = f"batch_result_{f.name}_{f.size}"
-                    if k in st.session_state:
-                        del st.session_state[k]
-                st.rerun()
+            st.button(
+                "🗑️ 清空结果", 
+                use_container_width=True, 
+                key="batch_reset",
+                on_click=on_btn_click_reset_cache,
+                args=([f"batch_result_{f.name}_{f.size}" for f in uploaded_files],)
+            )
 
     # ── 执行批量处理 ──
     if start_btn:
@@ -871,6 +1020,284 @@ def tab_batch_bom():
 
 
 # ─────────────────────────────────────────────
+# 费率库：默认初始数据 & 共用工具函数
+# ─────────────────────────────────────────────
+DEFAULT_MATERIALS = [
+    {"name": "45号钢",  "spec": "Q235-A",   "unit": "kg", "price": 6.0},
+    {"name": "铝合金",  "spec": "6061-T6",  "unit": "kg", "price": 28.0},
+    {"name": "不锈钢",  "spec": "304SS",    "unit": "kg", "price": 22.0},
+    {"name": "黄铜",    "spec": "H59",      "unit": "kg", "price": 55.0},
+]
+DEFAULT_MACHINING = [
+    {"name": "车床",     "unit": "小时", "price": 60.0},
+    {"name": "铣床",     "unit": "小时", "price": 70.0},
+    {"name": "数控加工", "unit": "小时", "price": 120.0},
+    {"name": "线切割",   "unit": "小时", "price": 130.0},
+    {"name": "电火花",   "unit": "小时", "price": 90.0},
+    {"name": "钻床",     "unit": "小时", "price": 40.0},
+]
+DEFAULT_OUTSOURCE = [
+    {"name": "发黑",   "unit": "kg", "price": 3.0},
+    {"name": "镀铬",   "unit": "kg", "price": 5.0},
+    {"name": "发蓝",   "unit": "kg", "price": 8.0},
+    {"name": "喷漆",   "unit": "kg", "price": 15.0},
+    {"name": "热处理", "unit": "kg", "price": 12.0},
+]
+
+
+import json as _json
+import os as _os
+
+
+def _init_rate_library():
+    """初始化费率库：从 SQLite 加载到 session_state（每个 session 只加载一次）"""
+    if "_libs_loaded" not in st.session_state:
+        st.session_state["lib_materials"] = db.load_library("lib_materials")
+        st.session_state["lib_machining"]  = db.load_library("lib_machining")
+        st.session_state["lib_outsource"]  = db.load_library("lib_outsource")
+        st.session_state["_libs_loaded"] = True
+
+
+
+@st.dialog("编辑详情")
+def edit_rate_dialog(item_index, lib_key, columns):
+    """弹出对话框进行编辑与删除"""
+    item = st.session_state[lib_key][item_index]
+    updated_vals = {}
+    
+    st.markdown(f"正在修改项：**{item.get('name', '未命名')}**")
+    for key, label in columns:
+        if key == "price":
+            updated_vals[key] = st.number_input(
+                label, min_value=0.0, step=0.1, format="%.2f", 
+                value=float(item.get(key, 0.0)), key=f"edit_{lib_key}_{key}"
+            )
+        else:
+            updated_vals[key] = st.text_input(
+                label, value=str(item.get(key, "")), key=f"edit_{lib_key}_{key}"
+            )
+            
+    st.markdown("---")
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("💾 保存修改", type="primary", use_container_width=True):
+            row_id = item.get("id")
+            if row_id:
+                db.update_item(lib_key, row_id, updated_vals)
+            st.session_state[lib_key] = db.load_library(lib_key)
+            st.rerun()
+    with c2:
+        if st.button("🗑️ 删除此项", type="secondary", use_container_width=True):
+            row_id = item.get("id")
+            if row_id:
+                db.delete_item(lib_key, row_id)
+            st.session_state[lib_key] = db.load_library(lib_key)
+            st.rerun()
+
+
+
+def _rate_table_editor(lib_key: str, columns: list, add_label: str):
+    """共用的费率表格编辑器（搜索 + 弹窗编辑 + 增）"""
+    _init_rate_library()
+    rows = st.session_state.get(lib_key, [])
+
+    # 导入成功后在库表顶部显示提示
+    ok_key = f"_import_ok_{lib_key}"
+    if st.session_state.get(ok_key):
+        msg = st.session_state.pop(ok_key)
+        st.toast(str(msg), icon="🎉")
+
+    # 1. 搜索功能
+    search_q = st.text_input(f"🔍 快速查找{add_label.replace('新增', '')}...", placeholder="输入名称或规格关键词进行过滤...", key=f"search_{lib_key}")
+    
+    filtered_data = []
+    original_indices = []
+    
+    for idx, r in enumerate(rows):
+        # 简单全字段过滤
+        text_content = " ".join(str(v) for v in r.values()).lower()
+        if not search_q or search_q.lower() in text_content:
+            filtered_data.append(r)
+            original_indices.append(idx)
+
+    # 2. 列表展示与选择（多选模式）
+    if filtered_data:
+        df_display = pd.DataFrame(filtered_data, columns=[c[0] for c in columns])
+        df_display.columns = [c[1] for c in columns]
+        
+        event = st.dataframe(
+            df_display,
+            use_container_width=True,
+            hide_index=True,
+            on_select="rerun",
+            selection_mode="multi-row",
+            key=f"df_{lib_key}",
+        )
+        
+        selected_rows = event.get("selection", {}).get("rows", [])
+        selected_rows = [i for i in selected_rows if i < len(original_indices)]
+
+        # 操作区
+        if selected_rows:
+            n = len(selected_rows)
+            st.markdown(f"**已选中 {n} 条** （提示：按住 Shift 或 Ctrl 可多选行）")
+            act_cols = st.columns([2, 2, 4])
+
+            # ── 批量删除 ──
+            with act_cols[0]:
+                if st.button(f"🗑️ 删除选中 ({n})", type="secondary", use_container_width=True, key=f"bdel_{lib_key}"):
+                    real_ids = [
+                        filtered_data[i].get("id")
+                        for i in selected_rows
+                        if i < len(filtered_data) and filtered_data[i].get("id")
+                    ]
+                    for rid in real_ids:
+                        db.delete_item(lib_key, rid)
+                    st.session_state[lib_key] = db.load_library(lib_key)
+                    st.toast(f"🗑️ 已删除 {len(real_ids)} 条记录", icon="✅")
+                    st.rerun()
+
+            # ── 单条精确编辑（仅选 1 行时） ──
+            with act_cols[1]:
+                if n == 1:
+                    target_in_filtered = selected_rows[0]
+                    if target_in_filtered < len(original_indices):
+                        real_idx = original_indices[target_in_filtered]
+                        if st.button(f"✏️ 编辑", type="primary", use_container_width=True, key=f"bedit_{lib_key}"):
+                            edit_rate_dialog(real_idx, lib_key, columns)
+        else:
+            st.caption("💡 点击表格中的行可选中，按住 Shift 或 Ctrl 可多选")
+    else:
+        st.info("没有找到匹配的条目。")
+
+
+    st.markdown("---")
+    st.markdown(f"#### ➕ {add_label}")
+    with st.form(key=f"add_form_{lib_key}", border=False):
+        input_vals = {}
+        form_cols = st.columns(len(columns))
+        for idx, (key, label) in enumerate(columns):
+            with form_cols[idx]:
+                if key == "price":
+                    input_vals[key] = st.number_input(label, min_value=0.0, step=0.1, format="%.2f", key=f"fi_{lib_key}_{key}")
+                else:
+                    input_vals[key] = st.text_input(label, key=f"fi_{lib_key}_{key}")
+        submitted = st.form_submit_button("确定添加", use_container_width=True)
+        if submitted:
+            if all(str(v).strip() for v in input_vals.values()):
+                # 增加去重检查
+                if db.item_exists(lib_key, input_vals):
+                    st.error(f"⚠️ 该记录已存在，请勿重复添加。")
+                else:
+                    db.insert_item(lib_key, input_vals)
+                    st.session_state[lib_key] = db.load_library(lib_key)
+                    # 手动清除输入框缓存
+                    for key in columns:
+                        st.session_state[f"fi_{lib_key}_{key[0]}"] = ""
+                    st.success("✅ 添加成功！")
+                    time.sleep(0.5)
+                    st.rerun()
+            else:
+                st.warning("请完整填写所有字段")
+
+
+    st.markdown("---")
+    st.markdown("#### 📥 从 Excel/CSV 批量导入")
+    
+    # 增加模板下载按钮
+    template_cols = [c[1] for c in columns]
+    template_df = pd.DataFrame(columns=template_cols)
+    template_bytes = df_to_excel_bytes(template_df)
+    
+    st.download_button(
+        label=f"📥 下载{add_label.replace('新增', '')}导入模板 (Excel)",
+        data=template_bytes,
+        file_name=f"{add_label.replace('新增', '')}导入模板.xlsx",
+        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        key=f"tpl_{lib_key}"
+    )
+
+    # file_uploader key 轮换（导入成功后递增计数器，强制刷新为新组件）
+    upload_ver = st.session_state.get(f"_upload_ver_{lib_key}", 0)
+    up = st.file_uploader(
+        "上传已填写的模版文件", type=["csv", "xlsx"],
+        key=f"import_{lib_key}_{upload_ver}"
+    )
+    if up:
+        try:
+            imp_df = pd.read_csv(up) if up.name.endswith(".csv") else pd.read_excel(up)
+            st.dataframe(imp_df, hide_index=True, use_container_width=True, height=400)
+            if st.button(f"✅ 确认导入 {len(imp_df)} 条记录", type="primary", key=f"merge_{lib_key}"):
+                int_keys = [c[0] for c in columns]
+                ext_keys = [c[1] for c in columns]
+                remap = dict(zip(ext_keys, int_keys))
+                records = imp_df.rename(columns=remap).to_dict(orient="records")
+                inserted = 0
+                skipped = 0
+                for rec in records:
+                    if db.item_exists(lib_key, rec):
+                        skipped += 1
+                    else:
+                        db.insert_item(lib_key, rec)
+                        inserted += 1
+                st.session_state[lib_key] = db.load_library(lib_key)
+                # 递增上传组件版本号（导致旧组件销毁，预览消失）
+                st.session_state[f"_upload_ver_{lib_key}"] = upload_ver + 1
+                # 记录结果
+                msg = f"✅ 成功导入 {inserted} 条"
+                if skipped > 0:
+                    msg += f"，⚠️ 跳过 {skipped} 条重复记录"
+                st.session_state[f"_import_ok_{lib_key}"] = msg
+                st.rerun()
+
+        except Exception as e:
+            st.error(f"解析失败: {e}")
+
+
+def tab_rate_materials():
+    """材料价格库维护页面"""
+    _init_rate_library()
+    st.markdown('<div class="glass-card">', unsafe_allow_html=True)
+    st.markdown("#### 🧠 材料价格库")
+    st.caption("维护所有材料的名称、型号规格、计价单位与单价。核价引擎会自动匹配 AI 识别出的材料名称。")
+    _rate_table_editor(
+        "lib_materials",
+        [("name", "材料名称"), ("spec", "型号/规格"), ("unit", "单位"), ("price", "单价(元)")],
+        "新增材料"
+    )
+    st.markdown('</div>', unsafe_allow_html=True)
+
+
+
+def tab_rate_machining():
+    """工时单价库维护页面"""
+    _init_rate_library()
+    st.markdown('<div class="glass-card">', unsafe_allow_html=True)
+    st.markdown("#### ⏱️ 工时单价库")
+    st.caption("维护各工种（车床、铣床、数控等）的工时单价。Dify 返回的工时字典中的工种名称将自动匹配此库。")
+    _rate_table_editor(
+        "lib_machining",
+        [("name", "工种名称"), ("unit", "单位"), ("price", "单价(元)")],
+        "新增工种"
+    )
+    st.markdown('</div>', unsafe_allow_html=True)
+
+
+def tab_rate_outsource():
+    """外加工单价库维护页面"""
+    _init_rate_library()
+    st.markdown('<div class="glass-card">', unsafe_allow_html=True)
+    st.markdown("#### 🏭 外加工单价库")
+    st.caption("第三方委外项目的单价维护，如表面处理、热处理等。")
+    _rate_table_editor(
+        "lib_outsource",
+        [("name", "委外项目"), ("unit", "单位"), ("price", "单价(元)")],
+        "新增外加工项"
+    )
+    st.markdown('</div>', unsafe_allow_html=True)
+
+
+# ─────────────────────────────────────────────
 # 主入口
 # ─────────────────────────────────────────────
 
@@ -881,13 +1308,28 @@ def main():
     st.markdown("---")
 
     # ── 模式选择 Tabs ──
-    tab1, tab2 = st.tabs(["🔍 单件核价", "📋 批量汇总 BOM"])
+    tab1, tab2, tab3, tab4, tab5 = st.tabs([
+        "🔍 单件核价",
+        "📋 批量汇总 BOM",
+        "🧠 材料库",
+        "⏱️ 工时库",
+        "🏭 外加工库",
+    ])
 
     with tab1:
         tab_single_pricing()
 
     with tab2:
         tab_batch_bom()
+
+    with tab3:
+        tab_rate_materials()
+
+    with tab4:
+        tab_rate_machining()
+
+    with tab5:
+        tab_rate_outsource()
 
 
 if __name__ == "__main__":

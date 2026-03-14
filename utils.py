@@ -6,9 +6,11 @@
 - DataFrame -> Excel 字节转换
 """
 import io
+import json
 import random
+import re
 import string
-from typing import Optional
+from typing import Optional, Any
 import pandas as pd
 
 
@@ -45,7 +47,7 @@ def file_to_bytes(uploaded_file) -> bytes:
 _FIELD_ALIASES = {
     "part_name":         ["part_name", "零件名称", "name", "part", "零件"],
     "material":          ["material", "材料", "material_name", "材质"],
-    "surface_treatment": ["surface_treatment", "表面处理", "surface", "finish"],
+    "surface_treatment": ["surface_treatment_type", "surface_treatment", "表面处理", "surface", "finish"],
     "process":           ["process", "工序", "processing", "加工方式", "工艺"],
     "quantity":          ["quantity", "数量", "qty", "count"],
     "unit_price":        ["unit_price", "单价", "price", "unit_cost", "报价"],
@@ -55,123 +57,249 @@ _FIELD_ALIASES = {
 }
 
 
-def parse_dify_response(raw: dict, filename: str = "") -> dict:
+def parse_dify_response(
+    raw: Any, 
+    filename: str = "", 
+    lib_mat: list = None, 
+    lib_mach: list = None, 
+    lib_out: list = None, 
+    rates: dict = None
+) -> dict:
     """
-    从 Dify 工作流原始输出字典中提取标准核价字段
-    支持中英文键名兼容
+    强大的 Dify 响应解析器 + 物理核价引擎 (支持维护库匹配)
     """
+    if rates is None:
+        rates = {"material": 6.0, "machining": 60.0, "surface": 2.0}
+
+    data_to_search = {}
+
+    def _flatten_data(source: Any):
+        nonlocal data_to_search
+        if isinstance(source, dict):
+            for k, v in source.items():
+                data_to_search[str(k).lower()] = v
+                if isinstance(v, (dict, list)):
+                    _flatten_data(v)
+            if "result" in source and isinstance(source["result"], str):
+                try:
+                    s_clean = source["result"].replace("```json", "").replace("```", "").strip()
+                    parsed = json.loads(s_clean)
+                    _flatten_data(parsed)
+                except: pass
+            for wrapper in ["text", "result", "output", "data", "answer"]:
+                if wrapper in source:
+                    _flatten_data(source[wrapper])
+        elif isinstance(source, str):
+            s_clean = source.replace("```json", "").replace("```", "").strip()
+            if (s_clean.startswith("{") and s_clean.endswith("}")) or \
+               (s_clean.startswith("[") and s_clean.endswith("]")):
+                try:
+                    parsed = json.loads(s_clean)
+                    _flatten_data(parsed)
+                except: pass
+
+    # 1. 深度打平数据源
+    _flatten_data(raw)
+
     def _get(aliases: list, default=None):
         for key in aliases:
-            if key in raw:
-                return raw[key]
+            if str(key).lower() in data_to_search:
+                return data_to_search[str(key).lower()]
         return default
 
     result = {"file_name": filename, "status": "✅ 成功"}
 
+    # 2. 基础字段提取
     for field, aliases in _FIELD_ALIASES.items():
         result[field] = _get(aliases, default=None)
 
-    # 数值类型转换
-    for num_field in ("quantity", "unit_price", "total_price", "confidence"):
-        val = result.get(num_field)
+    # 3. 智能补充：从备注提取信息
+    notes = result.get("notes") or ""
+    if notes:
+        if result.get("weight") is None:
+            weight_match = re.search(r'([0-9.]+)\s*kg', notes, re.I)
+            if weight_match: result["weight"] = f"{weight_match.group(1)} kg"
+
+    # ==========================================
+    # 🚀 4. 核心算价引擎：多库匹配逻辑
+    # ==========================================
+    try:
+        # A. 获取重量
+        w_raw = _get(["weight_kg", "weight", "重量", "净重"], 0)
+        weight_kg = float(str(w_raw).replace("kg", "").strip() or 0)
+        
+        # B. 获取材料单价 (库匹配)
+        mat_name = str(result.get("material") or "").lower()
+        mat_rate = float(rates.get("material", 6.0))
+        if lib_mat:
+            for m in lib_mat:
+                m_name_lib = str(m.get("name") or "").lower()
+                m_spec_lib = str(m.get("spec") or "").lower()
+                if (m_name_lib and m_name_lib in mat_name) or (mat_name and mat_name in m_name_lib) or (m_spec_lib and m_spec_lib in mat_name):
+                    mat_rate = float(m.get("price", mat_rate))
+                    break
+
+        # C. 计算加工费 (按工位独立单价匹配)
+        h_raw = _get(["machining_hours", "hours", "加工工时", "工时", "machining_hours_dict"], 0)
+        mach_total_cost = 0.0
+        total_hours = 0.0
+        base_mach_rate = float(rates.get("machining", 60.0))
+        mach_breakdown = []  # 各工位明细
+
+        if isinstance(h_raw, dict):
+            for station, h_val in h_raw.items():
+                # 过滤掉已在“外加工/表面处理费”中独立核算的项
+                if any(x in str(station).lower() for x in ["表面处理", "surface treatment", "finish"]):
+                    continue
+                try:
+                    h = float(h_val or 0)
+                    total_hours += h
+                    station_rate = base_mach_rate
+                    if lib_mach:
+                        for job in lib_mach:
+                            if str(station).lower() in str(job.get("name")).lower():
+                                station_rate = float(job.get("price", base_mach_rate))
+                                break
+                    cost = round(h * station_rate, 2)
+                    mach_total_cost += cost
+                    mach_breakdown.append({
+                        "station": station,
+                        "hours": h,
+                        "rate": station_rate,
+                        "cost": cost
+                    })
+                except: pass
+        else:
+            total_hours = float(str(h_raw or 0).replace("h", "").strip() or 0)
+            mach_total_cost = total_hours * base_mach_rate
+            if total_hours > 0:
+                mach_breakdown.append({
+                    "station": "综合加工",
+                    "hours": total_hours,
+                    "rate": base_mach_rate,
+                    "cost": round(mach_total_cost, 2)
+                })
+
+        # D. 外加工/表面费 (库匹配)
+        surf_name = str(result.get("surface_treatment") or "").lower()
+        surf_rate = float(rates.get("surface", 0.0))
+        if lib_out:
+            for out in lib_out:
+                out_name_lib = str(out.get("name") or "").lower()
+                if out_name_lib and out_name_lib in surf_name:
+                    surf_rate = float(out.get("price", surf_rate))
+                    break
+
+        # 优先使用 Dify 返回的专属表面处理重量 surface_treatment_kg
+        surf_kg_raw = _get(["surface_treatment_kg", "surface_kg"], None)
+        if surf_kg_raw is not None:
+            try:
+                surf_weight_kg = float(str(surf_kg_raw).replace("kg", "").strip() or 0)
+            except:
+                surf_weight_kg = weight_kg
+        else:
+            surf_weight_kg = weight_kg
+
+        # E. 开始最终核算
+        raw_mat_c = round(weight_kg * mat_rate, 2)
+        mach_c    = round(mach_total_cost, 2)
+        surf_c    = round(surf_weight_kg * surf_rate, 2)
+        
+        unit_price = round(raw_mat_c + mach_c + surf_c, 2)
+        result["unit_price"] = unit_price
+        
+        # 计算总价 (小计)
+        qty = result.get("quantity") or 1
+        try:
+            qty = float(str(qty).replace(",", "").strip())
+        except:
+            qty = 1
+        result["total_price"] = round(unit_price * qty, 2)
+        
+        # 更新 _detail 用于 UI 显示
+        result["_detail"] = {
+            "raw_material_cost": raw_mat_c,
+            "machining_cost":    mach_c,
+            "surface_cost":      surf_c,
+            "material_spec":     result.get("material", "未知材质"),
+            "weight":            f"{weight_kg} kg",
+            "hours":             f"{round(total_hours, 2)} h",
+            "mat_rate":          f"{mat_rate} 元/kg",
+            "surf_rate":         f"{surf_rate} 元/kg",
+            "machining_breakdown": mach_breakdown,
+        }
+    except Exception as e:
+        print(f"算价引擎执行出错: {e}")
+        result["unit_price"] = result.get("unit_price") or 0
+        if "_detail" not in result:
+            result["_detail"] = {}
+
+    # 5. 数体转换与清洗
+    num_fields = ["quantity", "unit_price", "total_price", "confidence"]
+    for f in num_fields:
+        val = result.get(f)
         if val is not None:
             try:
-                result[num_field] = float(str(val).replace(",", "").replace("元", "").strip())
-            except (ValueError, TypeError):
-                result[num_field] = None
-
-    # 若没有小计，尝试自动计算
-    if result.get("total_price") is None:
-        qty = result.get("quantity") or 1
-        price = result.get("unit_price")
-        if price is not None:
-            try:
-                result["total_price"] = round(float(qty) * float(price), 2)
-            except (TypeError, ValueError):
-                pass
+                cleaned = str(val).replace(",", "").replace("元", "").replace("¥", "").strip()
+                result[f] = float(cleaned)
+            except: pass
 
     return result
 
 
-# ─────────────────────────────────────────────
-# 演示模式：生成随机核价数据
-# ─────────────────────────────────────────────
+def results_to_dataframe(results: list) -> pd.DataFrame:
+    """将核价结果列表转为展示用的 DataFrame"""
+    data = []
+    for r in results:
+        data.append({
+            "状态": r.get("status", "未知"),
+            "图纸名称": r.get("file_name", ""),
+            "零件名称": r.get("part_name", ""),
+            "材质": r.get("material", ""),
+            "数量": r.get("quantity", 1),
+            "单价(元)": r.get("unit_price", 0),
+            "总价(元)": r.get("total_price", 0),
+            "备注": r.get("notes", "")
+        })
+    return pd.DataFrame(data)
 
-_DEMO_MATERIALS = ["45# 钢", "铝合金 6061", "不锈钢 304", "黄铜 H62", "ABS 塑料", "尼龙 PA66"]
-_DEMO_SURFACES  = ["发黑", "镀锌", "阳极氧化", "喷粉", "无处理", "镀镍"]
-_DEMO_PROCESSES = ["车削", "铣削", "磨削", "线切割", "激光切割", "冲压"]
+
+def df_to_excel_bytes(df: pd.DataFrame) -> bytes:
+    """DataFrame 转 Excel 字节流"""
+    output = io.BytesIO()
+    with pd.ExcelWriter(output, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False, sheet_name="核价结果")
+    return output.getvalue()
 
 
 def generate_demo_result(filename: str) -> dict:
-    """演示模式：为单张图纸生成随机核价结果"""
-    material = random.choice(_DEMO_MATERIALS)
-    process  = random.choice(_DEMO_PROCESSES)
-    surface  = random.choice(_DEMO_SURFACES)
-    qty      = random.randint(1, 50)
-    unit_p   = round(random.uniform(12.0, 880.0), 2)
-    total_p  = round(unit_p * qty, 2)
-
-    # 随机生成零件名
-    part_suffix = "".join(random.choices(string.digits, k=4))
-    part_name = f"零件-{part_suffix}"
-
+    """生成演示用的随机核价数据"""
+    mat = random.choice(["Q235", "SUS304", "AL6061", "#45 Steel"])
+    qty = random.randint(1, 50)
+    # 单价在 50 - 500 之间
+    u_price = round(random.uniform(50, 500), 2)
+    t_price = round(u_price * qty, 2)
+    
     return {
-        "file_name":         filename,
-        "part_name":         part_name,
-        "material":          material,
-        "surface_treatment": surface,
-        "process":           process,
-        "quantity":          qty,
-        "unit_price":        unit_p,
-        "total_price":       total_p,
-        "confidence":        round(random.uniform(0.75, 0.99), 2),
-        "notes":             "演示数据（未连接 Dify API）",
-        "status":            "✅ 成功（演示）",
-        # 详细单件核价分项（演示用）
+        "file_name": filename,
+        "status": "✅ 成功 (演示)",
+        "part_name": f"零件_{filename.split('.')[0]}",
+        "material": mat,
+        "surface_treatment": "本色",
+        "process": "机加工",
+        "quantity": qty,
+        "unit_price": u_price,
+        "total_price": t_price,
+        "confidence": 0.95,
+        "notes": "演示模式下自动生成的模拟数据",
         "_detail": {
-            "raw_material_cost": round(unit_p * 0.35, 2),
-            "machining_cost":    round(unit_p * 0.40, 2),
-            "surface_cost":      round(unit_p * 0.15, 2),
-            "overhead":          round(unit_p * 0.10, 2),
-            "material_spec":     f"{material}，硬度 HRC28-32",
-            "tolerance":         f"±0.{random.randint(1,5):02d} mm",
-            "roughness":         f"Ra {random.choice(['0.8','1.6','3.2'])} μm",
-            "weight":            f"{round(random.uniform(0.05, 5.0), 3)} kg",
+            "raw_material_cost": round(u_price * 0.45, 2),
+            "machining_cost":    round(u_price * 0.5, 2),
+            "surface_cost":      round(u_price * 0.05, 2),
+            "material_spec":     mat,
+            "weight":            f"{random.uniform(0.5, 10.0):.2f} kg",
+            "hours":             f"{random.uniform(0.2, 5.0):.1f} h",
+            "mat_rate":          "25.0 元/kg",
+            "surf_rate":         "5.0 元/kg",
         }
     }
-
-
-# ─────────────────────────────────────────────
-# DataFrame 工具
-# ─────────────────────────────────────────────
-
-def results_to_dataframe(results: list[dict]) -> pd.DataFrame:
-    """
-    将核价结果列表转换为展示用 DataFrame
-    只保留 BOM 列，去除内部字段（以 _ 开头）
-    """
-    from config import config
-    public_cols = list(config.BOM_COLUMNS.keys())
-    rows = []
-    for r in results:
-        row = {col: r.get(col, "") for col in public_cols}
-        rows.append(row)
-    df = pd.DataFrame(rows)
-    df.rename(columns=config.BOM_COLUMNS, inplace=True)
-    return df
-
-
-def df_to_excel_bytes(df: pd.DataFrame, sheet_name: str = "BOM核价汇总") -> bytes:
-    """将 DataFrame 写入内存 Excel 文件并返回字节"""
-    output = io.BytesIO()
-    with pd.ExcelWriter(output, engine="openpyxl") as writer:
-        df.to_excel(writer, index=False, sheet_name=sheet_name)
-        # 自动调整列宽
-        ws = writer.sheets[sheet_name]
-        for col_cells in ws.columns:
-            max_len = max(
-                len(str(cell.value)) if cell.value else 0
-                for cell in col_cells
-            )
-            ws.column_dimensions[col_cells[0].column_letter].width = min(max_len + 4, 40)
-    return output.getvalue()

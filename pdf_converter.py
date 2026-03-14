@@ -45,14 +45,16 @@ def _try_pymupdf(pdf_bytes: bytes, dpi: int, pages: str) -> list[tuple[bytes, st
 
 def _try_pillow_fallback(pdf_bytes: bytes, dpi: int) -> list[tuple[bytes, str]]:
     """
-    Pillow 应急回退方案
-    注意：Pillow 对 PDF 支持有限，需系统安装 ghostscript
-    仅当 PyMuPDF 不可用时使用
+    Pillow 应急回退方案 (极不推荐用于 PDF)
     """
-    img = Image.open(io.BytesIO(pdf_bytes))
-    output = io.BytesIO()
-    img.save(output, format="PNG")
-    return [(output.getvalue(), ".png")]
+    try:
+        # 注意：Pillow 对 PDF 支持极差，通常需要系统安装 Ghostscript
+        img = Image.open(io.BytesIO(pdf_bytes))
+        output = io.BytesIO()
+        img.save(output, format="PNG")
+        return [(output.getvalue(), ".png")]
+    except Exception as e:
+        raise ImportError(f"Pillow 转换 PDF 失败，且未检测到 PyMuPDF 库。请运行 'pip install pymupdf'。原始错误: {e}")
 
 
 def pdf_to_images(
@@ -81,11 +83,11 @@ def pdf_to_images(
 
     try:
         raw_list = _try_pymupdf(pdf_bytes, dpi, pages)
-    except ImportError:
-        # PyMuPDF 未安装，尝试 Pillow 回退
+    except (ImportError, ModuleNotFoundError):
+        # PyMuPDF 未安装，尝试调用带详细错误提示的回退逻辑
         raw_list = _try_pillow_fallback(pdf_bytes, dpi)
     except Exception as e:
-        raise RuntimeError(f"PDF 转换失败（{original_filename}）：{e}") from e
+        raise RuntimeError(f"PDF 渲染失败：{str(e)}") from e
 
     results = []
     for i, (img_bytes, suffix) in enumerate(raw_list, start=1):
