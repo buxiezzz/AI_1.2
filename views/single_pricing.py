@@ -19,7 +19,7 @@ def main():
     if demo_mode:
         st.markdown('<div class="demo-banner" style="padding:12px 24px; margin-bottom:16px;">💡 演示模式：使用随机生成数据进行界面展示</div>', unsafe_allow_html=True)
 
-    # ── 上传区 ──
+    # ── 1. 全宽顶置：上传区 ──
     with st.container(border=True):
         st.markdown("#### 📤 上传图纸")
         uploaded = st.file_uploader(
@@ -31,6 +31,7 @@ def main():
             label_visibility="collapsed",
         )
 
+    # ── 2. 空上传状态判断 ──
     if uploaded is None:
         st.markdown("""
         <div style="text-align:center; padding-top: 35vh; color: #94A3B8;">
@@ -40,7 +41,9 @@ def main():
         """, unsafe_allow_html=True)
         return
 
-    # ── 并排展示：预览 + 结果表单 ──
+    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)  # 间距
+
+    # ── 3. 并排展示：预览（左 1）+ 结果表单（右 2） ──
     left, right = st.columns([1, 2], gap="large")
 
     with left:
@@ -66,9 +69,7 @@ def main():
             st.markdown("#### 📝 参数复合核对")
             st.caption("以下为 AI 识别参数，您可以手动修正进行重算")
 
-            # ── 仿制表单水平排布 ──
             with st.form(key=f"adjust_form_{uploaded.name}", border=False):
-                # 加载材料库列表作为下拉选项
                 lib_mat = st.session_state.get("lib_materials", [])
                 options_mat = [m.get("name") for m in lib_mat] if lib_mat else []
                 curr_mat = result.get("material", "未识别")
@@ -81,23 +82,22 @@ def main():
                 with c2:
                     new_surface = st.text_input("表面处理/工艺", value=result.get("surface_treatment", "无"), key="adj_surface")
                 with c3:
-                    # 数量，快捷 Button 组可以模拟，但原生 input 更轻便
                     new_qty = st.number_input("单数数量(件)", min_value=1, value=int(result.get("quantity") or 1), step=1, key="adj_qty")
 
                 st.markdown('<div style="text-align:right;">', unsafe_allow_html=True)
-                submitted = st.form_submit_button("🧠 重新核算价格", type="primary", use_container_width=False)
+                submitted = st.form_submit_button("⚙️ 重新核算价格", type="primary", use_container_width=False)
                 st.markdown('</div>', unsafe_allow_html=True)
 
                 if submitted:
-                     # 手动更新结果
-                     result["material"] = new_mat
-                     result["surface_treatment"] = new_surface
-                     result["quantity"] = new_qty
-                     # 直接算总价
-                     u_p = result.get("unit_price", 0) or 0
-                     result["total_price"] = round(u_p * new_qty, 2)
-                     st.session_state[cache_key] = result
-                     st.toast("✅ 参数已重载，自动重算总金额")
+                    # 手动更新结果
+                    result["material"] = new_mat
+                    result["surface_treatment"] = new_surface
+                    result["quantity"] = new_qty
+                    # 直接算总价
+                    u_p = result.get("unit_price", 0) or 0
+                    result["total_price"] = round(u_p * new_qty, 2)
+                    st.session_state[cache_key] = result
+                    st.toast("✅ 参数已重载，自动重算总金额")
 
             st.markdown("---")
 
@@ -125,7 +125,6 @@ def main():
                     on_click=on_btn_click_reset_cache,
                     args=([cache_key],)
                 )
-
 
 if __name__ == "__main__":
     main()

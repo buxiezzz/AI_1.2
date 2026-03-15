@@ -180,30 +180,48 @@ def parse_dify_response(
                     "cost": round(mach_total_cost, 2)
                 })
 
-        # D. 外加工/表面费 (库匹配)
-        surf_name = str(result.get("surface_treatment") or "").lower()
-        surf_rate = float(rates.get("surface", 0.0))
-        if lib_out:
-            for out in lib_out:
-                out_name_lib = str(out.get("name") or "").lower()
-                if out_name_lib and out_name_lib in surf_name:
-                    surf_rate = float(out.get("price", surf_rate))
-                    break
+        # D. 外加工/表面费 & 热处理 (库匹配)
+        surf_cost_total = 0.0
+        surf_breakdown = []
+        
+        # 1. 表面处理
+        surf_name = str(_get(["surface_treatment_type", "surface_treatment", "表面处理"], "") or "").strip()
+        if surf_name and surf_name.lower() not in ("无", "none", "nan"):
+            surf_rate = float(rates.get("surface", 0.0))
+            if lib_out:
+                for out in lib_out:
+                    out_name = str(out.get("name") or "").strip().lower()
+                    if out_name and out_name == surf_name.lower():
+                        surf_rate = float(out.get("price", surf_rate))
+                        break
+            surf_kg_raw = _get(["surface_treatment_kg", "surface_kg"], weight_kg)
+            try: surf_weight = float(str(surf_kg_raw).replace("kg", "").strip() or weight_kg)
+            except: surf_weight = weight_kg
+            c_surf = round(surf_weight * surf_rate, 2)
+            surf_cost_total += c_surf
+            surf_breakdown.append({"name": surf_name, "rate": surf_rate, "kg": surf_weight, "cost": c_surf})
 
-        # 优先使用 Dify 返回的专属表面处理重量 surface_treatment_kg
-        surf_kg_raw = _get(["surface_treatment_kg", "surface_kg"], None)
-        if surf_kg_raw is not None:
-            try:
-                surf_weight_kg = float(str(surf_kg_raw).replace("kg", "").strip() or 0)
-            except:
-                surf_weight_kg = weight_kg
-        else:
-            surf_weight_kg = weight_kg
+        # 2. 热处理
+        heat_name = str(_get(["heat_treatment_type", "heat_treatment", "热处理"], "") or "").strip()
+        if heat_name and heat_name.lower() not in ("无", "none", "nan"):
+            heat_rate = float(rates.get("surface", 0.0))
+            if lib_out:
+                for out in lib_out:
+                    out_name = str(out.get("name") or "").strip().lower()
+                    if out_name and out_name == heat_name.lower():
+                        heat_rate = float(out.get("price", heat_rate))
+                        break
+            heat_kg_raw = _get(["heat_treatment_kg", "heat_kg"], weight_kg)
+            try: heat_weight = float(str(heat_kg_raw).replace("kg", "").strip() or weight_kg)
+            except: heat_weight = weight_kg
+            c_heat = round(heat_weight * heat_rate, 2)
+            surf_cost_total += c_heat
+            surf_breakdown.append({"name": heat_name, "rate": heat_rate, "kg": heat_weight, "cost": c_heat})
 
         # E. 开始最终核算
         raw_mat_c = round(weight_kg * mat_rate, 2)
         mach_c    = round(mach_total_cost, 2)
-        surf_c    = round(surf_weight_kg * surf_rate, 2)
+        surf_c    = round(surf_cost_total, 2)
         
         unit_price = round(raw_mat_c + mach_c + surf_c, 2)
         result["unit_price"] = unit_price
@@ -225,8 +243,9 @@ def parse_dify_response(
             "weight":            f"{weight_kg} kg",
             "hours":             f"{round(total_hours, 2)} h",
             "mat_rate":          f"{mat_rate} 元/kg",
-            "surf_rate":         f"{surf_rate} 元/kg",
+            "surf_rate":         f"{surf_breakdown[0]['rate']} 元/kg" if surf_breakdown else "0.0 元/kg",
             "machining_breakdown": mach_breakdown,
+            "surf_breakdown":    surf_breakdown,
         }
     except Exception as e:
         print(f"算价引擎执行出错: {e}")

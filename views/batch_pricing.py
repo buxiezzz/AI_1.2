@@ -117,7 +117,7 @@ def main():
         s1, s2, s3, s4 = st.columns(4)
         for col, label, value, unit in [(s1, "图纸总数", len(results), "张"), (s2, "核价成功", success_count, "张"), (s3, "核价失败", fail_count, "张"), (s4, "合计金额", f"{total_sum:,.2f}", "元")]:
             with col:
-                st.markdown(f"""<div class="metric-card"><div class="metric-label">{label}</div><div class="metric-value">{value}</div><div class="metric-unit">{unit}</div></div>""", unsafe_allow_html=True)
+                st.markdown(f"""<div class="metric-card"><div class="metric-label">{label}</div><div class="metric-value">{value} <span style="font-size:0.85rem; font-weight:400; color:#64748B;">{unit}</span></div></div>""", unsafe_allow_html=True)
 
         st.markdown("<br>", unsafe_allow_html=True)
 

@@ -45,9 +45,7 @@ html, body, [class*="css"] {
 
 /* ── 强制消除 Streamlit 默认顶部填充 ── */
 [data-testid="stHeader"] {
-    background-color: rgba(255, 255, 255, 0.98) !important;
-    border-bottom: 1px solid #E2E8F0;
-    height: 60px !important;
+    display: none !important;
 }
 [data-testid="stAppViewBlockContainer"] {
     padding-top: 1.5rem !important;
@@ -99,6 +97,13 @@ html, body, [class*="css"] {
     background-color: #F4F7F9 !important; /* 与主视窗一致的浅灰 */
     color: #1E293B !important;
     border-right: 1px solid #E2E8F0 !important;
+}
+[data-testid="stSidebar"] > div:first-child {
+    display: flex !important;
+    flex-direction: column !important;
+}
+[data-testid="stSidebarUserContent"] {
+    order: -1 !important; /* 强制排在 Nav 之前 */
 }
 [data-testid="stSidebar"] * {
     color: #475569 !important;
@@ -237,6 +242,14 @@ def render_header():
 def render_sidebar():
     """侧边栏面板管理 (仅作全局初始化与页脚显示)"""
     with st.sidebar:
+        # ── 顶部系统名称 ──
+        st.markdown("""
+        <div style="text-align: center; padding: 12px 16px; margin-bottom: 8px; border-bottom: 1px solid #E2E8F0;">
+            <div style="font-size: 1.15rem; font-weight: 800; color: #1E293B; letter-spacing: 1.5px;">🏭 武汉先惠</div>
+            <div style="font-size: 0.8rem; font-weight: 600; color: #3B82F6; letter-spacing: 1.5px; margin-top: 4px;">自动核价系统</div>
+        </div>
+        """, unsafe_allow_html=True)
+
         # 初始化全局状态（确保单件页等不报错）
         if "demo_mode" not in st.session_state: st.session_state["demo_mode"] = config.DEMO_MODE
         if "dify_url" not in st.session_state: st.session_state["dify_url"] = config.DIFY_BASE_URL
@@ -264,8 +277,8 @@ def main():
             st.Page("views/single_pricing.py", title="单件图纸核价", icon="🔍"),
             st.Page("views/batch_pricing.py", title="批量汇总 BOM", icon="📋"),
         ],
-        "🧠 基础数据": [
-            st.Page("views/rate_materials.py", title="材料价格库", icon="🧠"),
+        "🗃️ 基础数据": [
+            st.Page("views/rate_materials.py", title="材料价格库", icon="🔩"),
             st.Page("views/rate_machining.py", title="工型工时库", icon="⏱️"),
             st.Page("views/rate_outsource.py", title="外加工管理", icon="🏭"),
         ],

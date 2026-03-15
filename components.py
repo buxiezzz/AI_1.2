@@ -181,7 +181,7 @@ def render_detail_card(result: dict):
     with m1:
         st.markdown(f"""<div class="metric-card"><div class="metric-label">零件单价</div><div class="price-highlight">{price_text}</div></div>""", unsafe_allow_html=True)
     with m2:
-        st.markdown(f"""<div class="metric-card"><div class="metric-label">数量</div><div class="metric-value">{qty_text}</div><div class="metric-unit">件</div></div>""", unsafe_allow_html=True)
+        st.markdown(f"""<div class="metric-card"><div class="metric-label">数量</div><div class="metric-value">{qty_text} <span style="font-size:0.85rem; font-weight:400; color:#64748B;">件</span></div></div>""", unsafe_allow_html=True)
     with m3:
         st.markdown(f"""<div class="metric-card"><div class="metric-label">小计金额</div><div class="metric-value" style="font-size:1.4rem">{total_text}</div></div>""", unsafe_allow_html=True)
 
@@ -196,13 +196,19 @@ def render_detail_card(result: dict):
     mat_rate = detail.get("mat_rate") or "-"
 
     st.markdown(f"""
-    <div class="detail-row" style="background:#f0f9ff; border-radius:6px; padding:6px 12px; margin-bottom:4px;">
-        <span class="detail-key" style="font-weight:600; font-size:1.05em;">📦 材料费</span>
-        <span class="detail-val" style="font-weight:600; color:#0056B3; font-size:1.05em;">¥ {mat_cost:,.2f}</span>
+    <div class="detail-row" style="display: flex; justify-content: space-between; background:#f0f9ff; border-radius:6px; padding:6px 12px; margin-bottom:6px;">
+        <span class="detail-key" style="font-weight:600; font-size:1.0em;">📦 材料费</span>
+        <span class="detail-val" style="font-weight:600; color:#0369A1; font-size:1.0em;">¥ {mat_cost:,.2f}</span>
     </div>
-    <div class="detail-row" style="padding-left:20px;"><span class="detail-key">材质</span><span class="detail-val">{mat_spec}</span></div>
-    <div class="detail-row" style="padding-left:20px;"><span class="detail-key">重量</span><span class="detail-val">{weight}</span></div>
-    <div class="detail-row" style="padding-left:20px;"><span class="detail-key">材料单价</span><span class="detail-val">{mat_rate}</span></div>
+    <div class="detail-row" style="display: flex; justify-content: space-between; padding-left:32px; padding-right:12px; margin-bottom:4px; font-size:0.92rem; color:#475569;">
+        <span class="detail-key">材质</span><span class="detail-val" style="color:#1E293B; font-weight:500;">{mat_spec}</span>
+    </div>
+    <div class="detail-row" style="display: flex; justify-content: space-between; padding-left:32px; padding-right:12px; margin-bottom:4px; font-size:0.92rem; color:#475569;">
+        <span class="detail-key">重量</span><span class="detail-val" style="color:#1E293B; font-weight:500;">{weight}</span>
+    </div>
+    <div class="detail-row" style="display: flex; justify-content: space-between; padding-left:32px; padding-right:12px; margin-bottom:4px; font-size:0.92rem; color:#475569;">
+        <span class="detail-key">材料单价</span><span class="detail-val" style="color:#1E293B; font-weight:500;">{mat_rate}</span>
+    </div>
     """, unsafe_allow_html=True)
 
     # 加工费
@@ -210,35 +216,54 @@ def render_detail_card(result: dict):
     hours     = detail.get("hours") or "-"
 
     st.markdown(f"""
-    <div class="detail-row" style="background:#fff7ed; border-radius:6px; padding:6px 12px; margin-bottom:4px; margin-top:10px;">
-        <span class="detail-key" style="font-weight:600; font-size:1.05em;">⚙️ 加工费</span>
-        <span class="detail-val" style="font-weight:600; color:#C05621; font-size:1.05em;">¥ {mach_cost:,.2f}</span>
+    <div class="detail-row" style="display: flex; justify-content: space-between; background:#fff7ed; border-radius:6px; padding:6px 12px; margin-bottom:6px; margin-top:10px;">
+        <span class="detail-key" style="font-weight:600; font-size:1.0em;">⚙️ 加工费</span>
+        <span class="detail-val" style="font-weight:600; color:#C2410C; font-size:1.0em;">¥ {mach_cost:,.2f}</span>
     </div>
-    <div class="detail-row" style="padding-left:20px;"><span class="detail-key">总工时</span><span class="detail-val">{hours}</span></div>
+    <div class="detail-row" style="display: flex; justify-content: space-between; padding-left:32px; padding-right:12px; margin-bottom:4px; font-size:0.92rem; color:#475569;">
+        <span class="detail-key">总工时</span><span class="detail-val" style="color:#1E293B; font-weight:500;">{hours}</span>
+    </div>
     """, unsafe_allow_html=True)
 
     mach_breakdown = detail.get("machining_breakdown")
     if mach_breakdown and isinstance(mach_breakdown, list):
         for mb in mach_breakdown:
             st.markdown(f"""
-            <div class="detail-row" style="padding-left:28px;">
+            <div class="detail-row" style="display: flex; justify-content: space-between; padding-left:42px; padding-right:12px; margin-bottom:3px; font-size:0.88rem; color:#64748B;">
                 <span class="detail-key">• {mb.get('station', '-')}</span>
-                <span class="detail-val">{mb.get('hours', 0)}h × ¥{mb.get('rate', 0)}/h = ¥{mb.get('cost', 0):,.2f}</span>
+                <span class="detail-val">{mb.get('hours', 0)}h × ¥{mb.get('rate', 0)}/h = <span style="font-weight:500; color:#1E293B;">¥{mb.get('cost', 0):,.2f}</span></span>
             </div>
             """, unsafe_allow_html=True)
 
     # 外加工
     surf_cost = detail.get("surface_cost", 0) or 0
-    surf_rate = detail.get("surf_rate") or "-"
 
     st.markdown(f"""
-    <div class="detail-row" style="background:#fef3f2; border-radius:6px; padding:6px 12px; margin-bottom:4px; margin-top:10px;">
-        <span class="detail-key" style="font-weight:600; font-size:1.05em;">🎨 外加工/表面处理费</span>
-        <span class="detail-val" style="font-weight:600; color:#B91C1C; font-size:1.05em;">¥ {surf_cost:,.2f}</span>
+    <div class="detail-row" style="display: flex; justify-content: space-between; background:#fef3f2; border-radius:6px; padding:6px 12px; margin-bottom:6px; margin-top:10px;">
+        <span class="detail-key" style="font-weight:600; font-size:1.0em;">🎨 外加工/表面处理/热处理费</span>
+        <span class="detail-val" style="font-weight:600; color:#B91C1C; font-size:1.0em;">¥ {surf_cost:,.2f}</span>
     </div>
-    <div class="detail-row" style="padding-left:20px;"><span class="detail-key">表面处理</span><span class="detail-val">{surface or '-'}</span></div>
-    <div class="detail-row" style="padding-left:20px;"><span class="detail-key">表面单价</span><span class="detail-val">{surf_rate}</span></div>
     """, unsafe_allow_html=True)
+
+    surf_breakdown = detail.get("surf_breakdown", [])
+    if surf_breakdown:
+        for b in surf_breakdown:
+            st.markdown(f"""
+            <div class="detail-row" style="display: flex; justify-content: space-between; padding-left:32px; padding-right:12px; margin-bottom:4px; font-size:0.92rem; color:#475569;">
+                <span class="detail-key">• {b.get('name', '-')}</span>
+                <span class="detail-val">{b.get('kg', 0)}kg × ¥{b.get('rate', 0)}/kg = <span style="font-weight:500; color:#1E293B;">¥{b.get('cost', 0):,.2f}</span></span>
+            </div>
+            """, unsafe_allow_html=True)
+    else:
+        surf_rate = detail.get("surf_rate") or "-"
+        st.markdown(f"""
+        <div class="detail-row" style="display: flex; justify-content: space-between; padding-left:32px; padding-right:12px; margin-bottom:4px; font-size:0.92rem; color:#475569;">
+            <span class="detail-key">表面处理</span><span class="detail-val" style="color:#1E293B; font-weight:500;">{surface or '-'}</span>
+        </div>
+        <div class="detail-row" style="display: flex; justify-content: space-between; padding-left:32px; padding-right:12px; margin-bottom:4px; font-size:0.92rem; color:#475569;">
+            <span class="detail-key">表面单价</span><span class="detail-val" style="color:#1E293B; font-weight:500;">{surf_rate}</span>
+        </div>
+        """, unsafe_allow_html=True)
 
     st.markdown("</div>", unsafe_allow_html=True)
 
@@ -344,81 +369,19 @@ def edit_rate_dialog(item_index, lib_key, columns):
             st.rerun()
 
 
-def _rate_table_editor(lib_key: str, columns: list, add_label: str):
-    """共用的费率表格编辑器（搜索 + 弹窗编辑 + 增）"""
-    _init_rate_library()
-    rows = st.session_state.get(lib_key, [])
-
-    ok_key = f"_import_ok_{lib_key}"
-    if st.session_state.get(ok_key):
-        msg = st.session_state.pop(ok_key)
-        st.toast(str(msg), icon="🎉")
-
-    search_q = st.text_input(f"🔍 快速查找{add_label.replace('新增', '')}...", placeholder="输入名称或规格关键词进行过滤...", key=f"search_{lib_key}")
-    
-    filtered_data = []
-    original_indices = []
-    
-    for idx, r in enumerate(rows):
-        text_content = " ".join(str(v) for v in r.values()).lower()
-        if not search_q or search_q.lower() in text_content:
-            filtered_data.append(r)
-            original_indices.append(idx)
-
-    if filtered_data:
-        df_display = pd.DataFrame(filtered_data, columns=[c[0] for c in columns])
-        df_display.columns = [c[1] for c in columns]
-        
-        event = st.dataframe(
-            df_display,
-            use_container_width=True,
-            hide_index=True,
-            on_select="rerun",
-            selection_mode="multi-row",
-            key=f"df_{lib_key}",
-        )
-        
-        selected_rows = event.get("selection", {}).get("rows", [])
-        selected_rows = [i for i in selected_rows if i < len(original_indices)]
-
-        if selected_rows:
-            n = len(selected_rows)
-            st.markdown(f"**已选中 {n} 条**")
-            act_cols = st.columns([2, 2, 4])
-
-            with act_cols[0]:
-                if st.button(f"🗑️ 删除选中 ({n})", type="secondary", use_container_width=True, key=f"bdel_{lib_key}"):
-                    real_ids = [filtered_data[i].get("id") for i in selected_rows if i < len(filtered_data)]
-                    for rid in real_ids:
-                        if rid: db.delete_item(lib_key, rid)
-                    st.session_state[lib_key] = db.load_library(lib_key)
-                    st.toast(f"🗑️ 已删除 {len(real_ids)} 条记录", icon="✅")
-                    st.rerun()
-
-            with act_cols[1]:
-                if n == 1:
-                    target_in_filtered = selected_rows[0]
-                    if target_in_filtered < len(original_indices):
-                        real_idx = original_indices[target_in_filtered]
-                        if st.button(f"✏️ 编辑", type="primary", use_container_width=True, key=f"bedit_{lib_key}"):
-                            edit_rate_dialog(real_idx, lib_key, columns)
-        else:
-            st.caption("💡 点击表格中的行可选中，按住 Shift 或 Ctrl 可多选")
-    else:
-        st.info("没有找到匹配的条目。")
-
-    st.markdown("---")
-    st.markdown(f"#### ➕ {add_label}")
-    with st.form(key=f"add_form_{lib_key}", border=False):
+@st.dialog("新增记录")
+def add_rate_dialog(lib_key: str, columns: list, add_label: str):
+    """弹出新增记录表单"""
+    with st.form(key=f"add_form_dlg_{lib_key}", border=False):
         input_vals = {}
-        form_cols = st.columns(len(columns))
+        # 为了弹窗展现，纵向布局更舒适，一行一个
         for idx, (key, label) in enumerate(columns):
-            with form_cols[idx]:
-                if key == "price":
-                    input_vals[key] = st.number_input(label, min_value=0.0, step=0.1, format="%.2f", key=f"fi_{lib_key}_{key}")
-                else:
-                    input_vals[key] = st.text_input(label, key=f"fi_{lib_key}_{key}")
-        submitted = st.form_submit_button("确定添加", use_container_width=True)
+            if key == "price":
+                input_vals[key] = st.number_input(label, min_value=0.0, step=0.1, format="%.2f", key=f"fidi_{lib_key}_{key}")
+            else:
+                input_vals[key] = st.text_input(label, key=f"fidi_{lib_key}_{key}")
+
+        submitted = st.form_submit_button("✅ 确定添加", use_container_width=True)
         if submitted:
             if all(str(v).strip() for v in input_vals.values()):
                 if db.item_exists(lib_key, input_vals):
@@ -426,36 +389,26 @@ def _rate_table_editor(lib_key: str, columns: list, add_label: str):
                 else:
                     db.insert_item(lib_key, input_vals)
                     st.session_state[lib_key] = db.load_library(lib_key)
-                    for key in columns:
-                        st.session_state[f"fi_{lib_key}_{key[0]}"] = ""
                     st.success("✅ 添加成功！")
                     time.sleep(0.5)
                     st.rerun()
             else:
                 st.warning("请完整填写所有字段")
 
-    st.markdown("---")
-    st.markdown("#### 📥 从 Excel/CSV 批量导入")
-    
-    template_cols = [c[1] for c in columns]
-    template_df = pd.DataFrame(columns=template_cols)
-    template_bytes = df_to_excel_bytes(template_df)
-    
-    st.download_button(
-        label=f"📥 下载{add_label.replace('新增', '')}导入模板 (Excel)",
-        data=template_bytes,
-        file_name=f"{add_label.replace('新增', '')}导入模板.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        key=f"tpl_{lib_key}"
-    )
 
+@st.dialog("批量导入")
+def import_rate_dialog(lib_key: str, columns: list, add_label: str):
+    """弹出批量从 Excel/CSV 导入面板"""
+    st.markdown("#### 📥 批量上传文件")
     upload_ver = st.session_state.get(f"_upload_ver_{lib_key}", 0)
-    up = st.file_uploader("上传已填写的模版文件", type=["csv", "xlsx"], key=f"import_{lib_key}_{upload_ver}")
+    up = st.file_uploader("点击或拖拽上传已填写的模版", type=["csv", "xlsx"], key=f"import_dlg_{lib_key}_{upload_ver}")
+
     if up:
         try:
             imp_df = pd.read_csv(up) if up.name.endswith(".csv") else pd.read_excel(up)
-            st.dataframe(imp_df, hide_index=True, use_container_width=True, height=400)
-            if st.button(f"✅ 确认导入 {len(imp_df)} 条记录", type="primary", key=f"merge_{lib_key}"):
+            st.dataframe(imp_df, hide_index=True, use_container_width=True, height=250)
+            st.markdown("---")
+            if st.button(f"🚀 确认导入 {len(imp_df)} 条记录", type="primary", use_container_width=True, key=f"merge_dlg_{lib_key}"):
                 int_keys = [c[0] for c in columns]
                 ext_keys = [c[1] for c in columns]
                 remap = dict(zip(ext_keys, int_keys))
@@ -475,3 +428,109 @@ def _rate_table_editor(lib_key: str, columns: list, add_label: str):
                 st.rerun()
         except Exception as e:
             st.error(f"解析失败: {e}")
+
+
+def _rate_table_editor(lib_key: str, columns: list, add_label: str):
+    """共用的费率表格编辑器（增删改查视图升级版）"""
+    _init_rate_library()
+    rows = st.session_state.get(lib_key, [])
+
+    # 注入局部 CSS，锁定主屏滚动（防止整体页面随滚轮跑动），使该视图框架整体固定
+    st.markdown("""
+    <style>
+        [data-testid="stMain"] {
+            overflow: hidden !important;
+        }
+    </style>
+    """, unsafe_allow_html=True)
+
+    ok_key = f"_import_ok_{lib_key}"
+    if st.session_state.get(ok_key):
+        msg = st.session_state.pop(ok_key)
+        st.toast(str(msg), icon="🎉")
+
+    # ── 顶部工具栏（ conspicuous toolbar ） ──
+    # 将 新增, 导入, 模版 按钮并排铺设在表格上方最显眼处
+    c_search, c_add, c_imp, c_tpl = st.columns([5, 1.5, 1.5, 1.5], gap="small")
+
+    with c_search:
+        search_q = st.text_input(
+            "🔍", placeholder=f"查找{add_label.replace('新增', '')}...", 
+            label_visibility="collapsed", key=f"search_{lib_key}"
+        )
+
+    with c_add:
+        if st.button("➕ 新增", type="primary", use_container_width=True, key=f"top_add_{lib_key}"):
+            add_rate_dialog(lib_key, columns, add_label)
+
+    with c_imp:
+        if st.button("📥 导入", use_container_width=True, key=f"top_imp_{lib_key}"):
+            import_rate_dialog(lib_key, columns, add_label)
+
+    with c_tpl:
+        template_cols = [c[1] for c in columns]
+        template_df = pd.DataFrame(columns=template_cols)
+        template_bytes = df_to_excel_bytes(template_df)
+        st.download_button(
+            label="📄 模板",
+            data=template_bytes,
+            file_name=f"{add_label.replace('新增', '')}导入模板.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+            key=f"top_tpl_{lib_key}"
+        )
+
+    filtered_data = []
+    original_indices = []
+    for idx, r in enumerate(rows):
+        text_content = " ".join(str(v) for v in r.values()).lower()
+        if not search_q or search_q.lower() in text_content:
+            filtered_data.append(r)
+            original_indices.append(idx)
+
+    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)  # 间距
+
+    if filtered_data:
+        df_display = pd.DataFrame(filtered_data, columns=[c[0] for c in columns])
+        df_display.columns = [c[1] for c in columns]
+        
+        event = st.dataframe(
+            df_display,
+            use_container_width=True,
+            hide_index=True,
+            height=500,  # 限制高度，使超长数据在表格内原生滚动，从而固定工具栏
+            on_select="rerun",
+            selection_mode="multi-row",
+            key=f"df_{lib_key}",
+        )
+        
+        selected_rows = event.get("selection", {}).get("rows", [])
+        selected_rows = [i for i in selected_rows if i < len(original_indices)]
+
+        if selected_rows:
+            n = len(selected_rows)
+            st.markdown(f"**已选中 {n} 条**")
+            act_cols = st.columns([2, 12])
+
+            with act_cols[0]:
+                sub_c1, sub_c2 = st.columns(2)
+                with sub_c1:
+                    if st.button(f"🗑️ 删除选中", type="secondary", use_container_width=True, key=f"bdel_{lib_key}"):
+                        real_ids = [filtered_data[i].get("id") for i in selected_rows if i < len(filtered_data)]
+                        for rid in real_ids:
+                            if rid: db.delete_item(lib_key, rid)
+                        st.session_state[lib_key] = db.load_library(lib_key)
+                        st.toast(f"🗑️ 已删除 {len(real_ids)} 条记录", icon="✅")
+                        st.rerun()
+
+                with sub_c2:
+                    if n == 1:
+                        target_in_filtered = selected_rows[0]
+                        if target_in_filtered < len(original_indices):
+                            real_idx = original_indices[target_in_filtered]
+                            if st.button(f"✏️ 编辑", type="primary", use_container_width=True, key=f"bedit_{lib_key}"):
+                                edit_rate_dialog(real_idx, lib_key, columns)
+        else:
+            st.caption("💡 点击表格中的行可选中进行编辑或删除，按住 Shift 或 Ctrl 可多选。")
+    else:
+        st.info("没有找到匹配的条目。")
