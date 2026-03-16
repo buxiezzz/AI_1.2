@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  background-color: #F4F7F9; /* 仿 Streamlit 的浅灰卡片底 */
+  color: #1E293B;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+}

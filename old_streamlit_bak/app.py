@@ -45,7 +45,14 @@ html, body, [class*="css"] {
 
 /* ── 强制消除 Streamlit 默认顶部填充 ── */
 [data-testid="stHeader"] {
-    display: none !important;
+    background: transparent !important;
+}
+/* 提升侧边栏展开按钮层级，防止被遮挡 */
+[data-testid="stExpandSidebarButton"] {
+    position: fixed !important;
+    top: 14px !important;
+    left: 16px !important;
+    z-index: 999999 !important;
 }
 [data-testid="stAppViewBlockContainer"] {
     padding-top: 1.5rem !important;
@@ -98,13 +105,6 @@ html, body, [class*="css"] {
     color: #1E293B !important;
     border-right: 1px solid #E2E8F0 !important;
 }
-[data-testid="stSidebar"] > div:first-child {
-    display: flex !important;
-    flex-direction: column !important;
-}
-[data-testid="stSidebarUserContent"] {
-    order: -1 !important; /* 强制排在 Nav 之前 */
-}
 [data-testid="stSidebar"] * {
     color: #475569 !important;
 }
@@ -112,10 +112,6 @@ html, body, [class*="css"] {
     background-color: transparent !important;
 }
 
-/* ── 隐藏侧边栏收缩/展开按钮 (固定侧边栏) ── */
-[data-testid="collapsedControl"] {
-    display: none !important;
-}
 
 /* 侧栏标题/分组样式覆盖 */
 [data-testid="stSidebar"] .stMarkdown h3 {
@@ -239,24 +235,24 @@ def render_header():
     """, unsafe_allow_html=True)
 
 
-def render_sidebar():
-    """侧边栏面板管理 (仅作全局初始化与页脚显示)"""
+def init_states():
+    """初始化全局状态（确保单件页等不报错）"""
+    if "demo_mode" not in st.session_state: st.session_state["demo_mode"] = config.DEMO_MODE
+    if "dify_url" not in st.session_state: st.session_state["dify_url"] = config.DIFY_BASE_URL
+    if "dify_key" not in st.session_state: st.session_state["dify_key"] = config.DIFY_API_KEY
+    if "pdf_pages" not in st.session_state: st.session_state["pdf_pages"] = "first"
+
+
+def render_sidebar_footer():
+    """侧边栏面板管理 (将信息放到最底端)"""
     with st.sidebar:
-        # ── 顶部系统名称 ──
+        st.markdown("---")
         st.markdown("""
-        <div style="text-align: center; padding: 12px 16px; margin-bottom: 8px; border-bottom: 1px solid #E2E8F0;">
-            <div style="font-size: 1.15rem; font-weight: 800; color: #1E293B; letter-spacing: 1.5px;">🏭 武汉先惠</div>
-            <div style="font-size: 0.8rem; font-weight: 600; color: #3B82F6; letter-spacing: 1.5px; margin-top: 4px;">自动核价系统</div>
+        <div style="padding: 4px 12px; margin-bottom: 4px;">
+            <div style="font-size: 1rem; font-weight: 800; color: #1E293B;">🏭 武汉先惠</div>
+            <div style="font-size: 0.75rem; font-weight: 600; color: #3B82F6; letter-spacing: 1.5px; margin-top: 2px;">自动核价系统</div>
         </div>
         """, unsafe_allow_html=True)
-
-        # 初始化全局状态（确保单件页等不报错）
-        if "demo_mode" not in st.session_state: st.session_state["demo_mode"] = config.DEMO_MODE
-        if "dify_url" not in st.session_state: st.session_state["dify_url"] = config.DIFY_BASE_URL
-        if "dify_key" not in st.session_state: st.session_state["dify_key"] = config.DIFY_API_KEY
-        if "pdf_pages" not in st.session_state: st.session_state["pdf_pages"] = "first"
-        
-        st.markdown("---")
         st.caption("⚙️ 更多系统配置请前往主导航「系统配置」页设置。")
 
 
@@ -265,8 +261,8 @@ def render_sidebar():
 # ─────────────────────────────────────────────
 
 def main():
-    # 启用全局 Sidebar
-    render_sidebar()
+    # 初始化状态
+    init_states()
 
     # ── 导航分组 ──
     pages = {
@@ -292,6 +288,9 @@ def main():
 
     pg = st.navigation(pages)
     pg.run()
+
+    # 在导航渲染后，将信息放到侧边栏底部
+    render_sidebar_footer()
 
 
 if __name__ == "__main__":
