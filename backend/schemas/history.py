@@ -15,6 +15,7 @@ class PricingHistoryBase(BaseModel):
     machining_hours: Optional[str] = None
     notes: Optional[str] = None
     raw_json: Optional[str] = None
+    archived: Optional[bool] = False
 
 class PricingHistoryResponse(PricingHistoryBase):
     id: int

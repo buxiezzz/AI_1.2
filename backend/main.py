@@ -10,6 +10,25 @@ from api.settings import router as settings_router
 # 创建数据库表
 Base.metadata.create_all(bind=engine)
 
+# 🚀 数据库自动迁移热补丁 (为旧版 SQLite 增添 archived 字段)
+def run_db_migrations():
+    from sqlalchemy import text
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT archived FROM pricing_history LIMIT 1"))
+    except Exception:
+        try:
+            print("⚠️  检测到旧版数据库，正在执行 archived 字段热补丁...")
+            # SQLite 的 ALTER TABLE 必须单独 commit
+            with engine.connect() as conn:
+                conn.execute(text("ALTER TABLE pricing_history ADD COLUMN archived BOOLEAN DEFAULT 0"))
+                conn.commit()
+            print("✅ 补丁执行成功")
+        except Exception as e:
+            print(f"❌ 补丁执行失败: {e}")
+
+run_db_migrations()
+
 app = FastAPI(title="AI Part Pricing API")
 
 # 跨域配置 (CORS)

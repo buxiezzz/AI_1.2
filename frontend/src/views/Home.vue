@@ -80,11 +80,13 @@
           </div>
           <div class="flex items-center justify-between text-sm">
             <span class="text-slate-500">Dify 超时时间</span>
-            <el-tag type="warning">120 秒</el-tag>
+            <el-tag type="warning">{{ systemConfig.api_timeout || 120 }} 秒</el-tag>
           </div>
           <div class="flex items-center justify-between text-sm">
             <span class="text-slate-500">演示模式启用</span>
-            <el-tag type="danger">OFF</el-tag>
+            <el-tag :type="systemConfig.demo_mode ? 'success' : 'danger'">
+              {{ systemConfig.demo_mode ? 'ON' : 'OFF' }}
+            </el-tag>
           </div>
         </div>
       </el-card>
@@ -93,10 +95,30 @@
 </template>
 
 <script setup lang="ts">
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import request from '../utils/request'
 
 const router = useRouter()
+const systemConfig = ref({
+  demo_mode: false,
+  api_timeout: 120
+})
+
+const fetchConfig = async () => {
+  try {
+    const data = await request.get('/settings') as any
+    systemConfig.value = data
+  } catch (err) {
+    console.error('获取系统公告状态失败:', err)
+  }
+}
+
 const goPricing = () => {
   router.push('/pricing')
 }
+
+onMounted(() => {
+  fetchConfig()
+})
 </script>

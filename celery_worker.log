@@ -1,0 +1,23 @@
+ 
+ -------------- celery@longdeMacBook-Pro.local v5.6.2 (recovery)
+--- ***** ----- 
+-- ******* ---- macOS-13.6.4-x86_64-i386-64bit-Mach-O 2026-03-17 17:09:57
+- *** --- * --- 
+- ** ---------- [config]
+- ** ---------- .> app:         ai_pricing:0x102d90980
+- ** ---------- .> transport:   redis://127.0.0.1:6379/0
+- ** ---------- .> results:     redis://127.0.0.1:6379/0
+- *** --- * --- .> concurrency: 12 (prefork)
+-- ******* ---- .> task events: OFF (enable -E to monitor tasks in this worker)
+--- ***** ----- 
+ -------------- [queues]
+                .> celery           exchange=celery(direct) key=celery
+                
+
+[tasks]
+  . backend.tasks.analyze_drawing_task
+
+[2026-03-17 17:10:00,071: INFO/MainProcess] Connected to redis://127.0.0.1:6379/0
+[2026-03-17 17:10:00,077: INFO/MainProcess] mingle: searching for neighbors
+[2026-03-17 17:10:01,168: INFO/MainProcess] mingle: all alone
+[2026-03-17 17:10:01,230: INFO/MainProcess] celery@longdeMacBook-Pro.local ready.

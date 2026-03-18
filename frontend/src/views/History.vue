@@ -24,18 +24,30 @@
         />
         <!-- 新增搜索按钮 -->
         <el-button type="primary" icon="Search" @click="handleSearch">搜索</el-button>
+        
+        <el-checkbox v-model="showArchivedOnly" @change="fetchHistory" class="ml-4">只看已归档记录</el-checkbox>
+        <el-button type="warning" icon="FolderChecked" :disabled="selectedIds.length === 0" @click="handleBatchArchive" class="ml-2">批量归档</el-button>
+
         <el-button type="info" icon="Refresh" @click="fetchHistory" class="ml-auto">刷新</el-button>
       </div>
 
       <!-- 表格 -->
-      <el-table :data="filteredHistory" border stripe class="rounded-lg overflow-hidden" v-loading="loading">
-        <el-table-column prop="id" label="ID" width="70" />
+      <el-table :data="filteredHistory" border stripe class="rounded-lg overflow-hidden" v-loading="loading" @selection-change="handleSelectionChange">
+        <el-table-column type="selection" width="45" align="center" />
+        <el-table-column prop="id" label="ID" width="60" />
         <el-table-column prop="created_at" label="核价时间" width="180">
           <template #default="scope">
             {{ formatTime(scope.row.created_at) }}
           </template>
         </el-table-column>
-        <el-table-column prop="file_name" label="图纸文件名" />
+        <el-table-column prop="file_name" label="图纸文件名">
+          <template #default="scope">
+            <div class="flex items-center gap-2">
+              <span>{{ scope.row.file_name }}</span>
+              <el-tag v-if="scope.row.archived" type="info" size="small" effect="plain">已归档</el-tag>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column prop="part_name" label="零件名称" />
         <el-table-column prop="material" label="材质" width="120" />
         <el-table-column prop="quantity" label="数量" width="80" align="center" />
@@ -47,9 +59,10 @@
             <span class="font-bold text-slate-800">¥ {{ scope.row.total_price?.toFixed(2) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="100" align="center">
+        <el-table-column label="操作" width="130" align="center">
           <template #default="scope">
             <el-button link type="primary" @click="viewDetail(scope.row)">详情</el-button>
+            <el-button link type="success" v-if="!scope.row.archived" @click="handleSingleArchive(scope.row.id)">归档</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -143,6 +156,8 @@ const historyList = ref<any[]>([])
 const searchQuery = ref('')
 const startDate = ref<string | null>(null)
 const endDate = ref<string | null>(null)
+const showArchivedOnly = ref(false)
+const selectedIds = ref<number[]>([])
 
 // 触发式缓存参数
 const appliedQuery = ref('')
@@ -155,7 +170,8 @@ const selectedRow = ref<any>(null)
 const fetchHistory = async () => {
   loading.value = true
   try {
-    const data = await request.get('/history') as any[]
+    // 🚀 向后端传递 show_archived_only 查询参
+    const data = await request.get('/history', { params: { show_archived_only: showArchivedOnly.value } }) as any[]
     historyList.value = data
   } catch (err) {
     ElMessage.error('加载历史记录失败')
@@ -214,6 +230,32 @@ const formatTime = (timeStr: string) => {
   if (!timeStr) return '-'
   const date = new Date(timeStr)
   return date.toLocaleString('zh-CN', { hour12: false })
+}
+
+const handleSelectionChange = (selection: any[]) => {
+  selectedIds.value = selection.map(item => item.id)
+}
+
+const handleSingleArchive = async (id: number) => {
+  try {
+    await request.post('/history/archive', [id])
+    ElMessage.success('归档成功')
+    fetchHistory()
+  } catch (err) {
+    ElMessage.error('归档失败')
+  }
+}
+
+const handleBatchArchive = async () => {
+  if (selectedIds.value.length === 0) return
+  try {
+    await request.post('/history/archive', selectedIds.value)
+    ElMessage.success(`成功归档 ${selectedIds.value.length} 条记录`)
+    selectedIds.value = [] // 清空
+    fetchHistory()
+  } catch (err) {
+    ElMessage.error('批量归档失败')
+  }
 }
 
 onMounted(() => {

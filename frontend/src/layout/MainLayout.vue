@@ -68,7 +68,11 @@
       <!-- 主区 (Main) -->
       <el-main class="bg-slate-50 p-6 overflow-y-auto">
         <!-- 路由动画或普通卡片容器 -->
-        <router-view />
+        <router-view v-slot="{ Component }">
+          <keep-alive>
+            <component :is="Component" />
+          </keep-alive>
+        </router-view>
       </el-main>
     </el-container>
   </el-container>

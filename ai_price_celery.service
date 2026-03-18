@@ -1,0 +1,13 @@
+[Unit]
+Description=AI Price Celery Worker
+After=network.target redis.target
+
+[Service]
+User=root
+WorkingDirectory=/var/www/ai_price/backend
+Environment="PYTHONPATH=/var/www/ai_price/backend"
+ExecStart=/var/www/ai_price/backend/.venv/bin/python -m celery -A celery_app worker -l info
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

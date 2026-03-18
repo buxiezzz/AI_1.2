@@ -1,5 +1,4 @@
-import os
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import List, Dict
 
 class Settings(BaseSettings):
@@ -7,6 +6,10 @@ class Settings(BaseSettings):
     DIFY_API_KEY: str = ""
     API_TIMEOUT: int = 120
     DEMO_MODE: bool = True
+    
+    # Celery & Redis 异步配置
+    REDIS_URL: str = "redis://127.0.0.1:6379/0"
+    UPLOAD_DIR: str = "data/uploads"
     
     SUPPORTED_TYPES: List[str] = ["pdf", "png", "jpg", "jpeg", "webp", "tiff", "bmp"]
     
@@ -24,10 +27,11 @@ class Settings(BaseSettings):
         "notes": "备注",
     }
 
-    class Config:
-        env_file = ".env"
-        # 允许从环境变量覆盖
-        env_file_encoding = 'utf-8'
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding='utf-8',
+        extra='ignore'  # 忽略多余的环境变量
+    )
 
 # 实例化配置
 settings = Settings()

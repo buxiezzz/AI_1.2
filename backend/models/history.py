@@ -1,5 +1,5 @@
 import datetime
-from sqlalchemy import Column, Integer, String, Float, Text, DateTime
+from sqlalchemy import Column, Integer, String, Float, Text, DateTime, Boolean
 from db.session import Base
 
 class PricingHistory(Base):
@@ -18,3 +18,4 @@ class PricingHistory(Base):
     machining_hours = Column(Text)
     notes = Column(Text)
     raw_json = Column(Text)
+    archived = Column(Boolean, default=False, nullable=False)

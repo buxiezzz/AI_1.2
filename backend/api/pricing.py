@@ -9,6 +9,10 @@ from models.rate import Material, MachiningRate, OutsourceRate
 from models.history import PricingHistory
 import datetime
 import json
+import os
+import uuid
+from celery_app import celery_app
+from tasks import analyze_drawing_task
 
 router = APIRouter()
 
@@ -65,69 +69,59 @@ async def export_bom(results: list = Body(...)):
 async def analyze_drawing(
     file: UploadFile = File(...),
     dpi: int = 200,
-    pages: str = "first",
-    db: Session = Depends(get_db)
+    pages: str = "first"
 ):
+    """
+    触发异步图纸分析
+    """
     filename = file.filename
     file_bytes = await file.read()
     
-    if settings.DEMO_MODE:
-        import asyncio
-        await asyncio.sleep(0.6)
-        result = generate_demo_result(filename)
-    else:
-        try:
-            raw_resp = dify_client.analyze_drawing(
-                file_bytes=file_bytes,
-                filename=filename,
-                mime_type=file.content_type,
-                pdf_dpi=dpi,
-                pdf_pages=pages
-            )
-            
-            db_mats = db.query(Material).all()
-            db_machs = db.query(MachiningRate).all()
-            db_outs = db.query(OutsourceRate).all()
-            lib_mat = [{"name": m.name, "spec": m.spec, "price": m.price} for m in db_mats]
-            lib_mach = [{"name": m.name, "price": m.price} for m in db_machs]
-            lib_out = [{"name": m.name, "price": m.price} for m in db_outs]
-            
-            rates_cfg = {"material": 6.0, "machining": 60.0, "surface": 2.0}
-            result = parse_dify_response(
-                raw_resp, filename,
-                lib_mat=lib_mat, lib_mach=lib_mach, lib_out=lib_out,
-                rates=rates_cfg
-            )
-            result["_raw_response"] = raw_resp
-            
-        except Exception as e:
-             raise HTTPException(status_code=500, detail=str(e))
-
-    try:
-        qty = result.get("quantity") or 1
-        detail = result.get("_detail", {})
-        mach_hours = detail.get("hours")
-        weight = detail.get("weight")
+    # 1. 确保上传目录存在
+    upload_dir = settings.UPLOAD_DIR
+    os.makedirs(upload_dir, exist_ok=True)
+    
+    # 2. 赋予唯一任务 ID，并将大文件写入本地磁盘。
+    task_id = str(uuid.uuid4())
+    ext = filename.split(".")[-1] if "." in filename else "dat"
+    file_path = os.path.join(upload_dir, f"{task_id}.{ext}")
+    
+    with open(file_path, "wb") as f:
+        f.write(file_bytes)
         
-        history_item = PricingHistory(
-            file_name=filename,
-            part_name=str(result.get("part_name") or ""),
-            material=str(result.get("material") or ""),
-            surface_treatment=str(result.get("surface_treatment") or ""),
-            process=str(result.get("process") or ""),
-            quantity=float(qty),
-            unit_price=float(result.get("unit_price") or 0),
-            total_price=float(result.get("total_price") or 0),
-            weight=str(weight or ""),
-            machining_hours=str(mach_hours or ""),
-            notes=str(result.get("notes") or ""),
-            raw_json=json.dumps(result, ensure_ascii=False)
-        )
-        db.add(history_item)
-        db.commit()
-        db.refresh(history_item)
-        result["id"] = history_item.id
-    except Exception as db_err:
-        print(f"Failed to save history: {db_err}")
+    # 3. 压入 Celery 队列进行异步计算
+    # 🚀 并将当前 FastAPI 内存中的系统配置同步下发，保持跨进程配置一致
+    analyze_drawing_task.apply_async(
+        args=(file_path, filename, file.content_type, dpi, pages),
+        kwargs={
+            "demo_mode": settings.DEMO_MODE,
+            "dify_base_url": settings.DIFY_BASE_URL,
+            "dify_api_key": settings.DIFY_API_KEY
+        },
+        task_id=task_id
+    )
+    
+    return {
+        "status": "processing",
+        "task_id": task_id,
+        "message": "文件已排队解析，请等候..."
+    }
 
-    return result
+@router.get("/status/{task_id}")
+async def check_status(task_id: str):
+    """
+    查询异步算价任务状态与结果
+    """
+    from celery.result import AsyncResult
+    res = AsyncResult(task_id, app=celery_app)
+    
+    if res.state == 'PENDING':
+        return {"status": "processing", "message": "排队或解析中..."}
+    elif res.state == 'FAILURE':
+        return {"status": "failed", "detail": str(res.result)}
+    elif res.state == 'SUCCESS':
+        # tasks.py 会返回 {"status": "success", "result": {...}}
+        output = res.result
+        return output
+    else:
+        return {"status": "processing", "state": res.state}

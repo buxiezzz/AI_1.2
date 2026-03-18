@@ -27,7 +27,7 @@ mkdir -p data
 # 固定后端 DB 链路
 echo "DATABASE_URL=sqlite:///./data/pricing_history.db" > backend/.env
 
-nohup uvicorn backend.main:app --host 0.0.0.0 --port $API_PORT > backend_server.log 2>&1 &
+nohup env PYTHONPATH=backend uvicorn backend.main:app --host 0.0.0.0 --port $API_PORT > backend_server.log 2>&1 &
 BACKEND_PID=$!
 
 # 4. 链路对齐 (向前端注入环境变量)

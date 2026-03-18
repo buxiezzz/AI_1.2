@@ -41,7 +41,17 @@
           />
           <el-skeleton v-else :rows="5" animated />
         </div>
-        <div class="mt-4 text-xs text-slate-500">文件名：{{ file.name }}</div>
+        <div class="mt-2 text-xs text-slate-500">文件名：{{ file.name }}</div>
+
+        <!-- 🚀 AI 备注与建议面板 -->
+        <div v-if="result && result.notes" class="mt-4 p-3 bg-blue-50/50 rounded-lg border border-blue-100 flex-shrink-0">
+          <div class="text-xs font-bold text-blue-600 mb-1 flex items-center gap-1">
+            <span>📝 AI 意见反馈</span>
+          </div>
+          <div class="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+            {{ result.notes }}
+          </div>
+        </div>
       </el-card>
 
       <!-- 右：核价参数与明细 -->
@@ -162,6 +172,7 @@ const file = ref<File | null>(null)
 const previewUrl = ref<string>('')
 const analyzing = ref(false)
 const result = ref<any>(null)
+let pollTimer: any = null // 🚀 局部轮询定时器
 
 const form = reactive({
   material: '',
@@ -172,9 +183,7 @@ const form = reactive({
 const handleFileChange = (uploadFile: any) => {
   file.value = uploadFile.raw
   if (file.value) {
-    // 渲染预览
     fetchPreview(file.value)
-    // 触发核价
     triggerAnalyze()
   }
 }
@@ -190,22 +199,54 @@ const fetchPreview = async (f: File) => {
   }
 }
 
+// 🚀 重构：配合 Celery 异步进行状态轮询
 const triggerAnalyze = async () => {
   if (!file.value) return
   analyzing.value = true
+  result.value = null // 清空上次结果
+  
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+
   const formData = new FormData()
   formData.append('file', file.value)
   
   try {
-    const resp = await request.post('/pricing/analyze', formData)
-    result.value = resp
-    form.material = resp.material || ''
-    form.process = resp.process || ''
-    form.quantity = resp.quantity || 1
-    ElMessage.success('核价计算成功！')
+    const resp = await request.post('/pricing/analyze', formData) as any
+    if (resp.status === 'processing' && resp.task_id) {
+      
+      pollTimer = setInterval(async () => {
+        try {
+          const statusResp = await request.get(`/pricing/status/${resp.task_id}`) as any
+          
+          if (statusResp.status === 'success') {
+            const data = statusResp.result
+            result.value = data
+            form.material = data.material || ''
+            form.process = data.process || ''
+            form.quantity = data.quantity || 1
+            ElMessage.success('核价计算成功！')
+            analyzing.value = false
+            clearInterval(pollTimer)
+          } else if (statusResp.status === 'failed') {
+            ElMessage.error(`智能核算失败: ${statusResp.detail || '未知缺陷'}`)
+            analyzing.value = false
+            clearInterval(pollTimer)
+          }
+        } catch (err) {
+          ElMessage.error('查询状态中发生网络错误')
+          analyzing.value = false
+          clearInterval(pollTimer)
+        }
+      }, 2000)
+    } else {
+      ElMessage.error('解析接口响应异常')
+      analyzing.value = false
+    }
   } catch (err) {
     ElMessage.error('智能核价失败，请检查配置或稍后再试。')
-  } finally {
     analyzing.value = false
   }
 }

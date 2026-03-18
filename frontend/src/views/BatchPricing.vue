@@ -154,6 +154,7 @@ interface Task {
   status: 'pending' | 'running' | 'success' | 'error'
   progress: number
   result?: any
+  task_id?: string // 🚀 记录异步任务ID
 }
 
 const taskQueue = ref<Task[]>([])
@@ -181,7 +182,6 @@ const handleFilesChange = (uploadFile: any) => {
     })
   }
 
-  // 防抖自动触发：文件全部载入 300ms 后自动开启核算流程，防止用户卡在 Pending 页误以为卡死
   if (analyzeTimer) clearTimeout(analyzeTimer)
   analyzeTimer = setTimeout(() => {
     if (!batchRunning.value) {
@@ -199,31 +199,80 @@ const viewDetail = (row: any) => {
   detailVisible.value = true
 }
 
+// 🚀 新增：轮询单个异步任务状态
+const pollStatus = (task: Task) => {
+  if (!task.task_id) return
+
+  const timer = setInterval(async () => {
+    try {
+      const resp = await request.get(`/pricing/status/${task.task_id}`) as any
+      
+      if (resp.status === 'success') {
+        const resData = resp.result
+        task.result = resData
+        task.status = 'success'
+        task.progress = 100
+        clearInterval(timer)
+        checkAllFinished()
+      } else if (resp.status === 'failed') {
+        task.status = 'error'
+        task.progress = 100
+        clearInterval(timer)
+        checkAllFinished()
+      } else {
+        // 持续处理中，平滑提升进度条
+        if (task.progress < 95) {
+          task.progress += 3
+        }
+      }
+    } catch (err) {
+      task.status = 'error'
+      task.progress = 100
+      clearInterval(timer)
+      checkAllFinished()
+    }
+  }, 2000)
+}
+
+// 🚀 新增：检查是否所有任务都已到达终态
+const checkAllFinished = () => {
+  const allDone = taskQueue.value.every(t => t.status === 'success' || t.status === 'error')
+  if (allDone) {
+    batchRunning.value = false
+    ElMessage.success('批量核准流水线处理完成')
+  }
+}
+
+// 🚀 重构：并发触发异步，不再串行阻塞
 const startBatchAnalyze = async () => {
   batchRunning.value = true
   
-  for (const task of taskQueue.value) {
-    if (task.status === 'success') continue
+  taskQueue.value.forEach(async (task) => {
+    if (task.status === 'success') return
     
     task.status = 'running'
-    task.progress = 30
+    task.progress = 10
     
     const formData = new FormData()
     formData.append('file', task.file)
     
     try {
       const resp = await request.post('/pricing/analyze', formData) as any
-      task.result = resp
-      task.status = 'success'
-      task.progress = 100
+      if (resp.status === 'processing' && resp.task_id) {
+        task.task_id = resp.task_id
+        task.progress = 30
+        pollStatus(task)
+      } else {
+        task.status = 'error'
+        task.progress = 100
+        checkAllFinished()
+      }
     } catch (err) {
       task.status = 'error'
       task.progress = 100
+      checkAllFinished()
     }
-  }
-  
-  batchRunning.value = false
-  ElMessage.success('批量核准流水线处理完成')
+  })
 }
 
 const exportBom = async () => {
