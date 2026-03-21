@@ -59,10 +59,9 @@
             <span class="font-bold text-slate-800">¥ {{ scope.row.total_price?.toFixed(2) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="130" align="center">
+        <el-table-column label="操作" width="90" align="center">
           <template #default="scope">
             <el-button link type="primary" @click="viewDetail(scope.row)">详情</el-button>
-            <el-button link type="success" v-if="!scope.row.archived" @click="handleSingleArchive(scope.row.id)">归档</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -236,15 +235,7 @@ const handleSelectionChange = (selection: any[]) => {
   selectedIds.value = selection.map(item => item.id)
 }
 
-const handleSingleArchive = async (id: number) => {
-  try {
-    await request.post('/history/archive', [id])
-    ElMessage.success('归档成功')
-    fetchHistory()
-  } catch (err) {
-    ElMessage.error('归档失败')
-  }
-}
+// 移除单项归档方法，完全使用选框+批量归档
 
 const handleBatchArchive = async () => {
   if (selectedIds.value.length === 0) return

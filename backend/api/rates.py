@@ -220,3 +220,54 @@ def delete_outsource(item_id: int, db: Session = Depends(get_db)):
     db.delete(db_item)
     db.commit()
     return {"success": True}
+
+from fastapi import Body
+
+@router.post("/batch_add")
+def batch_add_rates(data: dict = Body(...), db: Session = Depends(get_db)):
+    """
+    批量添加缺失项到系统库中
+    """
+    mats = data.get("materials", [])
+    machs = data.get("machining", [])
+    outs = data.get("outsource", [])
+    
+    added_count = 0
+    
+    for m in mats:
+        name = str(m.get("name") or "").strip()
+        spec = str(m.get("spec") or "").strip()
+        if not name: continue
+        try: price = float(m.get("price") or 0)
+        except: price = 0.0
+        exists = db.query(Material).filter(Material.name == name, Material.spec == spec).first()
+        if not exists:
+            db.add(Material(name=name, spec=spec, unit="kg", price=price))
+            added_count += 1
+            
+    for m in machs:
+        name = str(m.get("name") or "").strip()
+        if not name: continue
+        try: price = float(m.get("price") or 0)
+        except: price = 0.0
+        exists = db.query(MachiningRate).filter(MachiningRate.name == name).first()
+        if not exists:
+            db.add(MachiningRate(name=name, unit="h", price=price))
+            added_count += 1
+            
+    for m in outs:
+        name = str(m.get("name") or "").strip()
+        if not name: continue
+        try: price = float(m.get("price") or 0)
+        except: price = 0.0
+        exists = db.query(OutsourceRate).filter(OutsourceRate.name == name).first()
+        if not exists:
+            db.add(OutsourceRate(name=name, unit="kg", price=price))
+            added_count += 1
+            
+    try:
+        db.commit()
+        return {"success": True, "message": f"成功补充 {added_count} 项到系统库"}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"写入失败: {str(e)}")

@@ -14,6 +14,7 @@ _FIELD_ALIASES = {
     "total_price":       ["total_price", "小计", "total", "total_cost", "合计"],
     "confidence":        ["confidence", "置信度", "score", "certainty"],
     "notes":             ["notes", "备注", "remark", "comment", "说明"],
+    "heat_treatment":    ["heat_treatment_type", "heat_treatment", "热处理", "heat", "quenching", "淬火", "调质"],
 }
 
 def parse_dify_response(
@@ -74,18 +75,28 @@ def parse_dify_response(
             if weight_match: result["weight"] = f"{weight_match.group(1)} kg"
 
     try:
-        w_raw = _get(["weight_kg", "weight", "重量", "净重"], 0)
+        missing_items = {"materials": [], "machining": [], "outsource": []}
+
+        w_raw = _get(["raw_weight_kg", "weight_kg", "weight", "重量", "净重"], 0)
         weight_kg = float(str(w_raw).replace("kg", "").strip() or 0)
         
         mat_name = str(result.get("material") or "").lower()
         mat_rate = float(rates.get("material", 6.0))
+        mat_found = False
         if lib_mat:
             for m in lib_mat:
                 m_name_lib = str(m.get("name") or "").lower()
                 m_spec_lib = str(m.get("spec") or "").lower()
                 if (m_name_lib and m_name_lib in mat_name) or (mat_name and mat_name in m_name_lib) or (m_spec_lib and m_spec_lib in mat_name):
                     mat_rate = float(m.get("price", mat_rate))
+                    mat_found = True
                     break
+        if not mat_found and result.get("material"):
+            missing_items["materials"].append({
+                "name": result.get("material"),
+                "spec": "",
+                "price": mat_rate
+            })
 
         h_raw = _get(["machining_hours", "hours", "加工工时", "工时", "machining_hours_dict"], 0)
         mach_total_cost = 0.0
@@ -95,17 +106,24 @@ def parse_dify_response(
 
         if isinstance(h_raw, dict):
             for station, h_val in h_raw.items():
-                if any(x in str(station).lower() for x in ["表面处理", "surface treatment", "finish"]):
+                if any(x in str(station).lower() for x in ["表面处理", "surface treatment", "finish", "热处理", "heat treatment", "淬火", "调质", "渗碳"]):
                     continue
                 try:
                     h = float(h_val or 0)
                     total_hours += h
                     station_rate = base_mach_rate
+                    mach_found = False
                     if lib_mach:
                         for job in lib_mach:
                             if str(station).lower() in str(job.get("name")).lower():
                                 station_rate = float(job.get("price", base_mach_rate))
+                                mach_found = True
                                 break
+                    if not mach_found:
+                        missing_items["machining"].append({
+                            "name": station,
+                            "price": base_mach_rate
+                        })
                     cost = round(h * station_rate, 2)
                     mach_total_cost += cost
                     mach_breakdown.append({
@@ -129,21 +147,51 @@ def parse_dify_response(
         surf_cost_total = 0.0
         surf_breakdown = []
         
-        surf_name = str(_get(["surface_treatment_type", "surface_treatment", "表面处理"], "") or "").strip()
+        surf_name = str(result.get("surface_treatment") or "").strip()
         if surf_name and surf_name.lower() not in ("无", "none", "nan"):
             surf_rate = float(rates.get("surface", 0.0))
+            surf_found = False
             if lib_out:
                 for out in lib_out:
                     out_name = str(out.get("name") or "").strip().lower()
                     if out_name and out_name == surf_name.lower():
                         surf_rate = float(out.get("price", surf_rate))
+                        surf_found = True
                         break
+            if not surf_found:
+                missing_items["outsource"].append({
+                    "name": surf_name,
+                    "price": surf_rate
+                })
             surf_kg_raw = _get(["surface_treatment_kg", "surface_kg"], weight_kg)
             try: surf_weight = float(str(surf_kg_raw).replace("kg", "").strip() or weight_kg)
             except: surf_weight = weight_kg
             c_surf = round(surf_weight * surf_rate, 2)
             surf_cost_total += c_surf
             surf_breakdown.append({"name": surf_name, "rate": surf_rate, "kg": surf_weight, "cost": c_surf})
+
+        heat_name = str(result.get("heat_treatment") or "").strip()
+        if heat_name and heat_name.lower() not in ("无", "none", "nan", ""):
+            heat_rate = float(rates.get("surface", 0.0))
+            heat_found = False
+            if lib_out:
+                for out in lib_out:
+                    out_name = str(out.get("name") or "").strip().lower()
+                    if out_name and out_name == heat_name.lower():
+                        heat_rate = float(out.get("price", heat_rate))
+                        heat_found = True
+                        break
+            if not heat_found:
+                missing_items["outsource"].append({
+                    "name": heat_name,
+                    "price": heat_rate
+                })
+            heat_kg_raw = _get(["heat_treatment_kg", "heat_kg", "热处理重量"], weight_kg)
+            try: heat_weight = float(str(heat_kg_raw).replace("kg", "").strip() or weight_kg)
+            except: heat_weight = weight_kg
+            c_heat = round(heat_weight * heat_rate, 2)
+            surf_cost_total += c_heat
+            surf_breakdown.append({"name": heat_name, "rate": heat_rate, "kg": heat_weight, "cost": c_heat})
 
         raw_mat_c = round(weight_kg * mat_rate, 2)
         mach_c    = round(mach_total_cost, 2)
@@ -169,6 +217,7 @@ def parse_dify_response(
             "machining_breakdown": mach_breakdown,
             "surf_breakdown":    surf_breakdown,
         }
+        result["missing_items"] = missing_items
     except Exception as e:
         print(f"算价引擎执行出错: {e}")
         result["unit_price"] = result.get("unit_price") or 0
@@ -208,5 +257,10 @@ def generate_demo_result(filename: str) -> dict:
             "hours":             f"{random.uniform(0.2, 5.0):.1f} h",
             "mat_rate":          "25.0 元/kg",
             "surf_rate":         "5.0 元/kg",
+        },
+        "missing_items": {
+            "materials": [{ "name": "演示材质_Ti-6Al-4V", "spec": "", "price": 180.0 }],
+            "machining": [{ "name": "演示工序_电火花穿孔", "price": 120.0 }],
+            "outsource": [{ "name": "演示外协_阳极硬化", "price": 30.0 }]
         }
     }

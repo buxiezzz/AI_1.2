@@ -52,6 +52,30 @@
             {{ result.notes }}
           </div>
         </div>
+
+        <!-- 🚀 缺失项警告同步面板 -->
+        <div v-if="result && result.missing_items && (result.missing_items.materials?.length || result.missing_items.machining?.length || result.missing_items.outsource?.length)" class="mt-4 p-3 bg-amber-50 rounded-lg border border-amber-200 flex-shrink-0">
+          <div class="flex items-start gap-1 text-xs text-amber-700">
+            <el-icon class="text-base text-amber-500 mt-0.5"><Warning /></el-icon>
+            <div>
+              <div class="font-bold mb-1">系统缺少以下核价项目 (价格为默认值)：</div>
+              <div class="flex flex-wrap gap-1">
+                <el-tag v-for="m in result.missing_items.materials" :key="m.name" size="small" type="danger">
+                  配材: {{ m.name }} <el-icon class="ml-1 cursor-pointer text-base text-red-600 hover:scale-125 transition-all" title="添加到系统" @click.stop="addSingle('materials', m)"><CirclePlusFilled /></el-icon>
+                </el-tag>
+                <el-tag v-for="m in result.missing_items.machining" :key="m.name" size="small" type="danger">
+                  工序: {{ m.name }} <el-icon class="ml-1 cursor-pointer text-base text-red-600 hover:scale-125 transition-all" title="添加到系统" @click.stop="addSingle('machining', m)"><CirclePlusFilled /></el-icon>
+                </el-tag>
+                <el-tag v-for="m in result.missing_items.outsource" :key="m.name" size="small" type="danger">
+                  外服: {{ m.name }} <el-icon class="ml-1 cursor-pointer text-base text-red-600 hover:scale-125 transition-all" title="添加到系统" @click.stop="addSingle('outsource', m)"><CirclePlusFilled /></el-icon>
+                </el-tag>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3">
+            <el-button type="warning" size="small" class="w-full" plain @click="handleAddMissing">确认添加到系统</el-button>
+          </div>
+        </div>
       </el-card>
 
       <!-- 右：核价参数与明细 -->
@@ -70,7 +94,8 @@
               <el-input-number v-model="form.quantity" :min="1" class="w-full" />
             </el-form-item>
           </el-form>
-          <div class="flex justify-end mt-4">
+          <div class="flex justify-end mt-4 gap-2">
+            <el-button type="success" :loading="calculating" @click="handleRecalculate">🧮 重新计算</el-button>
             <el-button type="primary" :loading="analyzing" @click="triggerAnalyze">⚙️ 重新核算</el-button>
           </div>
         </el-card>
@@ -87,6 +112,8 @@
               <div class="text-xl font-bold text-blue-500">{{ (result.confidence * 100).toFixed(0) }}%</div>
             </div>
           </div>
+          
+
 
           <!-- 定价信息概览 -->
           <div class="grid grid-cols-3 gap-4 mt-6">
@@ -114,12 +141,16 @@
                 <div class="text-xs font-bold text-slate-500 mb-2 flex items-center gap-1">
                   <span>📦 材料费明细</span>
                 </div>
-                <el-table :data="[{ spec: result._detail.material_spec, weight: result._detail.weight, rate: result._detail.mat_rate, cost: result._detail.raw_material_cost }]" size="small" border stripe class="rounded overflow-hidden">
+                <el-table :data="[{ spec: result._detail.material_spec, weight: result._detail.weight, rate: result._detail.mat_rate_num, cost: result._detail.raw_material_cost }]" size="small" border stripe class="rounded overflow-hidden">
                   <el-table-column prop="spec" label="材质牌号" />
                   <el-table-column prop="weight" label="估算重量" width="75" align="center" />
-                  <el-table-column prop="rate" label="单耗(/kg)" width="80" align="center" />
-                  <el-table-column prop="cost" label="小计" width="80" align="right">
-                    <template #default="scope">¥ {{ scope.row.cost?.toFixed(2) }}</template>
+                  <el-table-column label="单耗(/kg)" width="95" align="center">
+                    <template #default>
+                      <el-input-number v-model="result._detail.mat_rate_num" :controls="false" size="small" class="w-full" />
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="小计" width="80" align="right">
+                    <template #default="scope">¥ {{ (parseFloat(scope.row.weight) * result._detail.mat_rate_num || 0).toFixed(2) }}</template>
                   </el-table-column>
                 </el-table>
               </div>
@@ -131,9 +162,19 @@
                 </div>
                 <el-table :data="result._detail.machining_breakdown" size="small" border stripe class="rounded overflow-hidden">
                   <el-table-column prop="station" label="工序名称" />
-                  <el-table-column prop="hours" label="工时(h)" width="70" align="center" />
-                  <el-table-column prop="rate" label="单价(/h)" width="75" align="center" />
-                  <el-table-column prop="cost" label="小计" width="80" align="right" />
+                  <el-table-column label="工时(h)" width="85" align="center">
+                    <template #default="scope">
+                      <el-input-number v-model="scope.row.hours" :controls="false" size="small" class="w-full" />
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="单价(/h)" width="85" align="center">
+                    <template #default="scope">
+                      <el-input-number v-model="scope.row.rate" :controls="false" size="small" class="w-full" />
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="小计" width="80" align="right">
+                    <template #default="scope">¥ {{ (scope.row.hours * scope.row.rate || 0).toFixed(2) }}</template>
+                  </el-table-column>
                 </el-table>
                 <div class="text-right mt-1.5 text-xs font-bold text-orange-600">加工费合计: ¥ {{ result._detail.machining_cost?.toFixed(2) }}</div>
               </div>
@@ -145,9 +186,19 @@
                 </div>
                 <el-table :data="result._detail.surf_breakdown" size="small" border stripe class="rounded overflow-hidden" v-if="result._detail.surf_breakdown?.length">
                   <el-table-column prop="name" label="处理项" />
-                  <el-table-column prop="kg" label="重量" width="70" align="center" />
-                  <el-table-column prop="rate" label="单价/kg" width="75" align="center" />
-                  <el-table-column prop="cost" label="小计" width="80" align="right" />
+                  <el-table-column label="重量" width="85" align="center">
+                    <template #default="scope">
+                      <el-input-number v-model="scope.row.kg" :controls="false" size="small" class="w-full" />
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="单价/kg" width="85" align="center">
+                    <template #default="scope">
+                      <el-input-number v-model="scope.row.rate" :controls="false" size="small" class="w-full" />
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="小计" width="80" align="right">
+                    <template #default="scope">¥ {{ (scope.row.kg * scope.row.rate || 0).toFixed(2) }}</template>
+                  </el-table-column>
                 </el-table>
                 <div v-else class="text-xs text-slate-400 text-center py-2">无表面处理/热处理杂项</div>
                 <div class="text-right mt-1.5 text-xs font-bold text-red-600">外加工合计: ¥ {{ result._detail.surface_cost?.toFixed(2) }}</div>
@@ -164,7 +215,7 @@
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
-import { UploadFilled } from '@element-plus/icons-vue'
+import { UploadFilled, Warning, CirclePlusFilled } from '@element-plus/icons-vue'
 import request from '../utils/request'
 import { ElMessage } from 'element-plus'
 
@@ -223,6 +274,9 @@ const triggerAnalyze = async () => {
           
           if (statusResp.status === 'success') {
             const data = statusResp.result
+            if (data._detail) {
+              data._detail.mat_rate_num = parseFloat(data._detail.mat_rate?.replace('元/kg', '') || '0')
+            }
             result.value = data
             form.material = data.material || ''
             form.process = data.process || ''
@@ -248,6 +302,61 @@ const triggerAnalyze = async () => {
   } catch (err) {
     ElMessage.error('智能核价失败，请检查配置或稍后再试。')
     analyzing.value = false
+  }
+}
+
+const calculating = ref(false)
+
+const handleAddMissing = async () => {
+  if (!result.value || !result.value.missing_items) return
+  try {
+    await request.post('/rates/batch_add', result.value.missing_items)
+    ElMessage.success('已将缺失项同步至系统率表库！')
+    result.value.missing_items = { materials: [], machining: [], outsource: [] }
+  } catch (err) {
+    ElMessage.error('同步失败，请检查网络或后端日志')
+  }
+}
+
+const addSingle = async (type: string, item: any) => {
+  if (!result.value || !result.value.missing_items) return
+  try {
+    const payload: any = { materials: [], machining: [], outsource: [] }
+    payload[type].push(item)
+    await request.post('/rates/batch_add', payload)
+    ElMessage.success(`单个项目 [${item.name}] 已成功同步到库！`)
+    // 从 missing_items 列表中剔除该项
+    if (result.value.missing_items[type]) {
+      result.value.missing_items[type] = result.value.missing_items[type].filter((x: any) => x.name !== item.name)
+    }
+  } catch (err) {
+    ElMessage.error('单项同步失败')
+  }
+}
+
+const handleRecalculate = async () => {
+  if (!result.value) return
+  calculating.value = true
+  try {
+    result.value.quantity = form.quantity
+    if (result.value._detail) {
+      result.value._detail.mat_rate = `${result.value._detail.mat_rate_num || 0} 元/kg`
+    }
+    const resp = await request.post('/pricing/recalculate', result.value) as any
+    if (resp.status === 'success') {
+      const data = resp.result
+      if (data._detail) {
+        data._detail.mat_rate_num = parseFloat(data._detail.mat_rate?.replace('元/kg', '') || '0')
+      }
+      result.value = data
+      ElMessage.success('重新计算成功！')
+    } else {
+      ElMessage.error(resp.detail || '重新计算异常')
+    }
+  } catch (err) {
+    ElMessage.error('重新计算失败')
+  } finally {
+    calculating.value = false
   }
 }
 </script>

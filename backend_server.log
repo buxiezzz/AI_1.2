@@ -1,11 +1,78 @@
-INFO:     Started server process [44547]
+INFO:     Started server process [20852]
 INFO:     Waiting for application startup.
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
-INFO:     127.0.0.1:58972 - "GET /api/history?show_archived_only=false HTTP/1.1" 307 Temporary Redirect
-INFO:     127.0.0.1:58972 - "GET /api/history/?show_archived_only=false HTTP/1.1" 200 OK
-INFO:     127.0.0.1:59125 - "GET /api/history?show_archived_only=true HTTP/1.1" 307 Temporary Redirect
-INFO:     127.0.0.1:59125 - "GET /api/history/?show_archived_only=true HTTP/1.1" 200 OK
-INFO:     127.0.0.1:59125 - "GET /api/history?show_archived_only=false HTTP/1.1" 307 Temporary Redirect
-INFO:     127.0.0.1:59125 - "GET /api/history/?show_archived_only=false HTTP/1.1" 200 OK
-INFO:     127.0.0.1:59168 - "GET /api/settings HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54604 - "POST /api/pricing/analyze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54602 - "POST /api/pricing/preview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54602 - "GET /api/pricing/status/e0edd811-089e-4341-93e9-7eafeb2a6c87 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54602 - "GET /api/pricing/status/e0edd811-089e-4341-93e9-7eafeb2a6c87 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54602 - "GET /api/pricing/status/e0edd811-089e-4341-93e9-7eafeb2a6c87 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54602 - "GET /api/pricing/status/e0edd811-089e-4341-93e9-7eafeb2a6c87 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54602 - "GET /api/pricing/status/e0edd811-089e-4341-93e9-7eafeb2a6c87 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54602 - "GET /api/pricing/status/e0edd811-089e-4341-93e9-7eafeb2a6c87 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:54602 - "GET /api/pricing/status/e0edd811-089e-4341-93e9-7eafeb2a6c87 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59032 - "POST /api/pricing/preview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59034 - "POST /api/pricing/analyze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59034 - "GET /api/pricing/status/147462ec-1c27-4fd8-b106-ab7edbd4f4c3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59034 - "GET /api/pricing/status/147462ec-1c27-4fd8-b106-ab7edbd4f4c3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59034 - "GET /api/pricing/status/147462ec-1c27-4fd8-b106-ab7edbd4f4c3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59034 - "GET /api/pricing/status/147462ec-1c27-4fd8-b106-ab7edbd4f4c3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59034 - "GET /api/pricing/status/147462ec-1c27-4fd8-b106-ab7edbd4f4c3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59034 - "GET /api/pricing/status/147462ec-1c27-4fd8-b106-ab7edbd4f4c3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59034 - "GET /api/pricing/status/147462ec-1c27-4fd8-b106-ab7edbd4f4c3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59034 - "GET /api/pricing/status/147462ec-1c27-4fd8-b106-ab7edbd4f4c3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59034 - "GET /api/pricing/status/147462ec-1c27-4fd8-b106-ab7edbd4f4c3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59034 - "GET /api/pricing/status/147462ec-1c27-4fd8-b106-ab7edbd4f4c3 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59108 - "POST /api/pricing/analyze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59108 - "GET /api/pricing/status/ad9c0637-55d3-4a10-90a5-cb9f6931a7fa HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59108 - "GET /api/pricing/status/ad9c0637-55d3-4a10-90a5-cb9f6931a7fa HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59108 - "GET /api/pricing/status/ad9c0637-55d3-4a10-90a5-cb9f6931a7fa HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59108 - "GET /api/pricing/status/ad9c0637-55d3-4a10-90a5-cb9f6931a7fa HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59108 - "GET /api/pricing/status/ad9c0637-55d3-4a10-90a5-cb9f6931a7fa HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59108 - "GET /api/pricing/status/ad9c0637-55d3-4a10-90a5-cb9f6931a7fa HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59108 - "GET /api/pricing/status/ad9c0637-55d3-4a10-90a5-cb9f6931a7fa HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59108 - "GET /api/pricing/status/ad9c0637-55d3-4a10-90a5-cb9f6931a7fa HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59108 - "GET /api/pricing/status/ad9c0637-55d3-4a10-90a5-cb9f6931a7fa HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59108 - "GET /api/pricing/status/ad9c0637-55d3-4a10-90a5-cb9f6931a7fa HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59154 - "OPTIONS /api/pricing/recalculate HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59154 - "POST /api/pricing/recalculate HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59167 - "GET /api/history?show_archived_only=false HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:59167 - "GET /api/history/?show_archived_only=false HTTP/1.1" 200 OK
+INFO:     127.0.0.1:59189 - "GET /api/history?show_archived_only=false HTTP/1.1" 307 Temporary Redirect
+INFO:     127.0.0.1:59189 - "GET /api/history/?show_archived_only=false HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60887 - "POST /api/pricing/preview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60889 - "POST /api/pricing/analyze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60889 - "GET /api/pricing/status/c561df04-d580-42d6-8bd8-a7b0b945f75e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60889 - "GET /api/pricing/status/c561df04-d580-42d6-8bd8-a7b0b945f75e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60889 - "GET /api/pricing/status/c561df04-d580-42d6-8bd8-a7b0b945f75e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60889 - "GET /api/pricing/status/c561df04-d580-42d6-8bd8-a7b0b945f75e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60889 - "GET /api/pricing/status/c561df04-d580-42d6-8bd8-a7b0b945f75e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60889 - "GET /api/pricing/status/c561df04-d580-42d6-8bd8-a7b0b945f75e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60889 - "GET /api/pricing/status/c561df04-d580-42d6-8bd8-a7b0b945f75e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60889 - "GET /api/pricing/status/c561df04-d580-42d6-8bd8-a7b0b945f75e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60889 - "GET /api/pricing/status/c561df04-d580-42d6-8bd8-a7b0b945f75e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60889 - "GET /api/pricing/status/c561df04-d580-42d6-8bd8-a7b0b945f75e HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61126 - "POST /api/pricing/preview HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61128 - "POST /api/pricing/analyze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61128 - "GET /api/pricing/status/84e99d8a-07a5-4a37-b8dd-c2d269645781 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61128 - "GET /api/pricing/status/84e99d8a-07a5-4a37-b8dd-c2d269645781 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61128 - "GET /api/pricing/status/84e99d8a-07a5-4a37-b8dd-c2d269645781 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61128 - "GET /api/pricing/status/84e99d8a-07a5-4a37-b8dd-c2d269645781 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61128 - "GET /api/pricing/status/84e99d8a-07a5-4a37-b8dd-c2d269645781 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61128 - "GET /api/pricing/status/84e99d8a-07a5-4a37-b8dd-c2d269645781 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61128 - "GET /api/pricing/status/84e99d8a-07a5-4a37-b8dd-c2d269645781 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61128 - "GET /api/pricing/status/84e99d8a-07a5-4a37-b8dd-c2d269645781 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:61128 - "GET /api/pricing/status/84e99d8a-07a5-4a37-b8dd-c2d269645781 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62253 - "POST /api/pricing/analyze HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62253 - "GET /api/pricing/status/81976626-5ca2-485a-a7a4-20ee97cc24bc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62253 - "GET /api/pricing/status/81976626-5ca2-485a-a7a4-20ee97cc24bc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62253 - "GET /api/pricing/status/81976626-5ca2-485a-a7a4-20ee97cc24bc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62253 - "GET /api/pricing/status/81976626-5ca2-485a-a7a4-20ee97cc24bc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62253 - "GET /api/pricing/status/81976626-5ca2-485a-a7a4-20ee97cc24bc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62253 - "GET /api/pricing/status/81976626-5ca2-485a-a7a4-20ee97cc24bc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62253 - "GET /api/pricing/status/81976626-5ca2-485a-a7a4-20ee97cc24bc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62253 - "GET /api/pricing/status/81976626-5ca2-485a-a7a4-20ee97cc24bc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62253 - "GET /api/pricing/status/81976626-5ca2-485a-a7a4-20ee97cc24bc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62253 - "GET /api/pricing/status/81976626-5ca2-485a-a7a4-20ee97cc24bc HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50558 - "GET /api/settings HTTP/1.1" 200 OK
+INFO:     127.0.0.1:62043 - "GET /api/settings HTTP/1.1" 200 OK

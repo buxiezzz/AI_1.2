@@ -1,6 +1,7 @@
 
-  VITE v8.0.0  ready in 334 ms
+  VITE v8.0.0  ready in 339 ms
 
   ➜  Local:   http://localhost:5173/
   ➜  Network: http://10.20.133.62:5173/
   ➜  Network: http://172.18.0.1:5173/
+13:18:09 [vite] (client) hmr update /src/style.css

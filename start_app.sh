@@ -22,7 +22,7 @@ echo "👑 正在一键启动 武汉先惠 AI智能核价平台"
 echo "----------------------------------------"
 
 # 3. 启动后端 (FastAPI)
-echo "🚀 [1/3] 正在后台启动 FastAPI 后端 (端口 $API_PORT)..."
+echo "🚀 [1/4] 正在后台启动 FastAPI 后端 (端口 $API_PORT)..."
 mkdir -p data
 # 固定后端 DB 链路
 echo "DATABASE_URL=sqlite:///./data/pricing_history.db" > backend/.env
@@ -30,12 +30,17 @@ echo "DATABASE_URL=sqlite:///./data/pricing_history.db" > backend/.env
 nohup env PYTHONPATH=backend uvicorn backend.main:app --host 0.0.0.0 --port $API_PORT > backend_server.log 2>&1 &
 BACKEND_PID=$!
 
+# 新增：启动 Celery Worker (支撑图纸解析耗时任务)
+echo "🚀 [2/4] 正在后台启动 Celery Worker..."
+nohup env PYTHONPATH=backend celery -A backend.celery_app worker --loglevel=info > celery_worker.log 2>&1 &
+CELERY_PID=$!
+
 # 4. 链路对齐 (向前端注入环境变量)
-echo "🚀 [2/3] 配套前端连接链路 (API ➡️ http://localhost:$API_PORT/api)..."
+echo "🚀 [3/4] 配套前端连接链路 (API ➡️ http://localhost:$API_PORT/api)..."
 echo "VITE_API_URL=http://localhost:$API_PORT/api" > frontend/.env
 
 # 5. 启动前端 (Vite/Vue)
-echo "🚀 [3/3] 正在后台启动 Vue 3 前端 (端口 $WEB_PORT)..."
+echo "🚀 [4/4] 正在后台启动 Vue 3 前端 (端口 $WEB_PORT)..."
 cd frontend
 # 确保依赖已被安装，由于 Vite 很快，我们可以稍微等一会
 nohup npx vite --port $WEB_PORT --host > ../frontend_server.log 2>&1 &
@@ -44,6 +49,7 @@ cd ..
 
 # 6. 保存状态
 echo "$BACKEND_PID" > "$PID_FILE"
+echo "$CELERY_PID" >> "$PID_FILE"
 echo "$FRONTEND_PID" >> "$PID_FILE"
 
 echo "----------------------------------------"

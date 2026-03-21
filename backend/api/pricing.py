@@ -125,3 +125,75 @@ async def check_status(task_id: str):
         return output
     else:
         return {"status": "processing", "state": res.state}
+
+@router.post("/recalculate")
+async def recalculate(data: dict = Body(...)):
+    """
+    不经过 AI，仅根据传入的明细（包含 _detail，且可能已被用户修正）重新计算价格。
+    """
+    try:
+        detail = data.get("_detail", {})
+        if not detail:
+            raise HTTPException(status_code=400, detail="缺少 _detail 明细数据")
+
+        # 1. 提取数量和重量
+        qty = float(data.get("quantity") or 1)
+        weight_str = str(detail.get("weight") or "0").replace("kg", "").strip()
+        weight_kg = float(weight_str or 0)
+        
+        # 2. 提取并计算材料费
+        mat_rate_str = str(detail.get("mat_rate") or "0").replace("元/kg", "").strip()
+        mat_rate = float(mat_rate_str or 0)
+        raw_mat_c = round(weight_kg * mat_rate, 2)
+        
+        # 3. 计算加工费明细及合计
+        mach_breakdown = detail.get("machining_breakdown", [])
+        mach_total_cost = 0.0
+        total_hours = 0.0
+        for item in mach_breakdown:
+            try:
+                h = float(item.get("hours") or 0)
+                r = float(item.get("rate") or 0)
+                c = round(h * r, 2)
+                item["cost"] = c
+                mach_total_cost += c
+                total_hours += h
+            except: pass
+        mach_c = round(mach_total_cost, 2)
+        
+        # 4. 计算外加工/表饰费及合计
+        surf_breakdown = detail.get("surf_breakdown", [])
+        surf_cost_total = 0.0
+        for item in surf_breakdown:
+            try:
+                kg = float(item.get("kg") or weight_kg)
+                r = float(item.get("rate") or 0)
+                c = round(kg * r, 2)
+                item["cost"] = c
+                surf_cost_total += c
+            except: pass
+        surf_c = round(surf_cost_total, 2)
+        
+        # 5. 单价及总价汇总
+        unit_price = round(raw_mat_c + mach_c + surf_c, 2)
+        total_price = round(unit_price * qty, 2)
+        
+        # 6. 覆盖并写回 data 字典结构
+        data["unit_price"] = unit_price
+        data["total_price"] = total_price
+        data["quantity"] = int(qty)
+        
+        detail["raw_material_cost"] = raw_mat_c
+        detail["machining_cost"] = mach_c
+        detail["surface_cost"] = surf_c
+        detail["weight"] = f"{weight_kg} kg"
+        detail["hours"] = f"{round(total_hours, 2)} h"
+        detail["mat_rate"] = f"{mat_rate} 元/kg"
+        if surf_breakdown:
+            detail["surf_rate"] = f"{surf_breakdown[0]['rate']} 元/kg"
+            
+        data["_detail"] = detail
+        return {"status": "success", "result": data}
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"重新核算系统异常: {str(e)}")

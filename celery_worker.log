@@ -1,10 +1,10 @@
  
  -------------- celery@longdeMacBook-Pro.local v5.6.2 (recovery)
 --- ***** ----- 
--- ******* ---- macOS-13.6.4-x86_64-i386-64bit-Mach-O 2026-03-17 17:09:57
+-- ******* ---- macOS-13.6.4-x86_64-i386-64bit-Mach-O 2026-03-19 13:15:07
 - *** --- * --- 
 - ** ---------- [config]
-- ** ---------- .> app:         ai_pricing:0x102d90980
+- ** ---------- .> app:         ai_pricing:0x10f040980
 - ** ---------- .> transport:   redis://127.0.0.1:6379/0
 - ** ---------- .> results:     redis://127.0.0.1:6379/0
 - *** --- * --- .> concurrency: 12 (prefork)
@@ -17,7 +17,39 @@
 [tasks]
   . backend.tasks.analyze_drawing_task
 
-[2026-03-17 17:10:00,071: INFO/MainProcess] Connected to redis://127.0.0.1:6379/0
-[2026-03-17 17:10:00,077: INFO/MainProcess] mingle: searching for neighbors
-[2026-03-17 17:10:01,168: INFO/MainProcess] mingle: all alone
-[2026-03-17 17:10:01,230: INFO/MainProcess] celery@longdeMacBook-Pro.local ready.
+[2026-03-19 13:15:08,804: INFO/MainProcess] Connected to redis://127.0.0.1:6379/0
+[2026-03-19 13:15:08,808: INFO/MainProcess] mingle: searching for neighbors
+[2026-03-19 13:15:09,816: INFO/MainProcess] mingle: all alone
+[2026-03-19 13:15:09,886: INFO/MainProcess] celery@longdeMacBook-Pro.local ready.
+[2026-03-19 13:20:59,183: INFO/MainProcess] Task backend.tasks.analyze_drawing_task[e0edd811-089e-4341-93e9-7eafeb2a6c87] received
+[2026-03-19 13:21:12,646: INFO/ForkPoolWorker-8] Task backend.tasks.analyze_drawing_task[e0edd811-089e-4341-93e9-7eafeb2a6c87] succeeded in 13.459951426004409s: {'status': 'success', 'result': {'file_name': 'SK25.36-L3-BSBHJ-08-034.pdf', 'status': '✅ 成功', 'part_name': '限位块', 'material': '#45', 'surface_treatment': '镀化学镍', 'process': ['加工中心', '钻床', '钳工'], 'quantity': 1.0, 'unit_price': 79.1, 'total_price': 79.1, 'confidence': None, 'notes': '触发轨道B：新零件。参考历史件SK25.36-L3-HJXZ-04-029（φ50圆柱体，0.2kg毛坯），本图为矩形块30×20×25mm，材质#45，密度7.85g/cm³；毛坯按30×20×25=15000mm³=15cm³→15×7.85=117.75g≈0.118kg，考虑余量取0.132kg；图纸标注重量0.110kg为净重，与计算吻合；四孔含两组不同公差（Φ5 H7、M6），需加工中心精铣+钻床钻攻，钳工去毛刺倒角；热处理与表面处理均按净重0.110kg核算。', 'heat_treatment': '调质后镀化学镍', 'weight': '0.2 kg', '_detail': {'raw_material_cost': 0.79, 'machining_cost': 77.6, 'surface_cost': 0.71, 'material_spec': '#45', 'weight': '0.132 kg', 'hours': '1.05 h', 'mat_rate': '6.0 元/kg', 'surf_rate': '4.5 元/kg', 'machining_breakdown': [...], 'surf_breakdown': [...]}, 'missing_items': {'materials': [...], 'machining': [...], 'outsource': [...]}, '_raw_response': {'result': '{
+  "matched_part_id": "新零件",
+  "part_name": "限位块",
+  "material": "#45",
+  "process":...', ...}}
+[2026-03-19 14:50:32,722: INFO/MainProcess] Task backend.tasks.analyze_drawing_task[147462ec-1c27-4fd8-b106-ab7edbd4f4c3] received
+[2026-03-19 14:50:51,382: INFO/ForkPoolWorker-8] Task backend.tasks.analyze_drawing_task[147462ec-1c27-4fd8-b106-ab7edbd4f4c3] succeeded in 18.652866465999978s: {'status': 'success', 'result': {'file_name': 'SK25.36-L3-HJXZ-04-034.pdf', 'status': '✅ 成功', 'part_name': '磁栅尺安装零件03', 'material': '6061-T6', 'surface_treatment': '阳极光亮氧化', 'process': ['钻床', '铣床', '攻牙机', '表面处理'], 'quantity': 1.0, 'unit_price': 47.43, 'total_price': 47.43, 'confidence': None, 'notes': '触发轨道B：新零件。参考历史件SK25.36-L3-HJXZ-04-059，但本图纸为铝合金6061-T6材质，外形尺寸约55×40×18mm，毛坯按完整方料估算重0.78kg；成品含多个贯穿孔、螺纹孔及侧凸台，移除材料较多，净重为0.56kg（图纸标注重量0.056kg单位应为kg，与实际相符）。加工工序以铣削为主，配合钻孔和攻丝，无需热处理，表面处理为阳极氧化，按净重核算。', 'heat_treatment': '无', 'weight': '0.78 kg', '_detail': {'raw_material_cost': 21.84, 'machining_cost': 21.25, 'surface_cost': 4.34, 'material_spec': '6061-T6', 'weight': '0.78 kg', 'hours': '0.4 h', 'mat_rate': '28.0 元/kg', 'surf_rate': '7.75 元/kg', 'machining_breakdown': [...], 'surf_breakdown': [...]}, 'missing_items': {'materials': [...], 'machining': [...], 'outsource': [...]}, '_raw_response': {'result': '{
+  "matched_part_id": "SK25.36-L3-HJXZ-04-034",
+  "part_name": "磁栅尺安装零件03",
+  "material": "6061-T6",
+  "process":...', ...}}
+[2026-03-19 14:51:28,302: INFO/MainProcess] Task backend.tasks.analyze_drawing_task[ad9c0637-55d3-4a10-90a5-cb9f6931a7fa] received
+[2026-03-19 14:51:47,151: INFO/ForkPoolWorker-8] Task backend.tasks.analyze_drawing_task[ad9c0637-55d3-4a10-90a5-cb9f6931a7fa] succeeded in 18.848155559011502s: {'status': 'success', 'result': {'file_name': 'SK25.36-L3-BSBHJ-08-033-553721ad-9349-420b-920e-4c7d97422cf5.jpg', 'status': '✅ 成功', 'part_name': '限位块', 'material': 'Q235-B', 'surface_treatment': '镀化学镍', 'process': '钻床、铣床、打磨、刻字', 'quantity': 1.0, 'unit_price': 28.37, 'total_price': 28.37, 'confidence': None, 'notes': '触发轨道B：新零件。参考历史件SK25.36-L3-HJXZ-04-029，该件为齿轮限位杆，含数车与表面处理工序；本图纸为矩形块状限位块，主要加工特征为两个通孔（Φ6.6和Φ5 H7）及4×C2倒角，外形尺寸约34×22×30mm，毛坯按整料估算重0.48kg，扣除孔洞体积后净重约0.44kg。核心工序为钻孔与铣削成型，结合倒角与去毛刺需求，估算钻床0.15H、铣床0.2H、打磨0.05H、刻字0.05H。表面处理为镀化学镍，按净重0.44kg核算。', 'heat_treatment': '无', 'weight': '0.48 kg', '_detail': {'raw_material_cost': 2.64, 'machining_cost': 23.75, 'surface_cost': 1.98, 'material_spec': 'Q235-B', 'weight': '0.48 kg', 'hours': '0.45 h', 'mat_rate': '5.5 元/kg', 'surf_rate': '4.5 元/kg', 'machining_breakdown': [...], 'surf_breakdown': [...]}, 'missing_items': {'materials': [...], 'machining': [...], 'outsource': [...]}, '_raw_response': {'result': '{
+  "matched_part_id": "新零件",
+  "part_name": "限位块",
+ ...'}, 'id', ...}}
+[2026-03-19 15:33:52,401: INFO/MainProcess] Task backend.tasks.analyze_drawing_task[c561df04-d580-42d6-8bd8-a7b0b945f75e] received
+[2026-03-19 15:34:11,467: INFO/ForkPoolWorker-8] Task backend.tasks.analyze_drawing_task[c561df04-d580-42d6-8bd8-a7b0b945f75e] succeeded in 19.06416963900847s: {'status': 'success', 'result': {'file_name': 'SK25.36-L3-BSBHJ-08-033-553721ad-9349-420b-920e-4c7d97422cf5.jpg', 'status': '✅ 成功', 'part_name': '限位块', 'material': 'Q235-B', 'surface_treatment': '镀化学镍', 'process': ['钻床', '铣床', '数车', '表面处理'], 'quantity': 1.0, 'unit_price': 31.9, 'total_price': 31.9, 'confidence': None, 'notes': '触发轨道B：新零件。参考历史件SK25.36-L3-HJXZ-04-029，该零件为齿轮限位杆，含数车与表面处理工序。本图纸为矩形块状限位块，带两个通孔（Φ6.6和Φ5）、四个C2倒角及两个沉孔，加工特征以钻削与铣削为主，需进行数车精加工及镀化学镍处理。毛坯按外形尺寸34×30×22mm估算，Q235-B密度7.85g/cm³，得毛坯重量0.45kg；扣除孔与倒角体积后净重约0.38kg，故热处理与表面处理按0.38kg核算。', 'heat_treatment': '无', 'weight': '0.45 kg', '_detail': {'raw_material_cost': 2.48, 'machining_cost': 27.71, 'surface_cost': 1.71, 'material_spec': 'Q235-B', 'weight': '0.45 kg', 'hours': '0.52 h', 'mat_rate': '5.5 元/kg', 'surf_rate': '4.5 元/kg', 'machining_breakdown': [...], 'surf_breakdown': [...]}, 'missing_items': {'materials': [...], 'machining': [...], 'outsource': [...]}, '_raw_response': {'result': '{ "matched_part_id": "新零件", "part_name": "限位块", "material":...'}, , ...}}
+[2026-03-19 15:38:51,240: INFO/MainProcess] Task backend.tasks.analyze_drawing_task[84e99d8a-07a5-4a37-b8dd-c2d269645781] received
+[2026-03-19 15:39:07,350: INFO/ForkPoolWorker-8] Task backend.tasks.analyze_drawing_task[84e99d8a-07a5-4a37-b8dd-c2d269645781] succeeded in 16.108195726992562s: {'status': 'success', 'result': {'file_name': 'SK25.36-L3-BSBHJ-08-034-a10ee0be-7c39-4a34-bd42-440b958a57f6.jpg', 'status': '✅ 成功', 'part_name': '限位块', 'material': '#45', 'surface_treatment': '调质后镀化学镍', 'process': ['数车', '钻床', '攻牙机', '表面处理'], 'quantity': 1.0, 'unit_price': 17.84, 'total_price': 17.84, 'confidence': None, 'notes': '触发轨道B：新零件。参考历史件SK25.36-L3-HJXZ-04-029（齿轮限位杆），本图纸为矩形限位块，外形尺寸约30×20×25mm，材质#45钢。毛坯按完整方料估算重量为0.22kg，成品含四个沉头孔和两个M6螺纹孔，净重根据图纸标注0.110kg确认。加工工序以数车为主完成外形及端面，后续钻孔、攻丝，表面处理为调质后镀化学镍，故表面处理重量按净重0.11kg核算。', 'heat_treatment': '无', 'weight': '0.22 kg', '_detail': {'raw_material_cost': 1.32, 'machining_cost': 16.3, 'surface_cost': 0.22, 'material_spec': '#45', 'weight': '0.22 kg', 'hours': '0.31 h', 'mat_rate': '6.0 元/kg', 'surf_rate': '2.0 元/kg', 'machining_breakdown': [...], 'surf_breakdown': [...]}, 'missing_items': {'materials': [...], 'machining': [...], 'outsource': [...]}, '_raw_response': {'result': '{
+  "matched_part_id": "新零件",
+  "part_name": "限位块",
+  "material": "#45",
+  "process": [
+   ...', ...}}
+[2026-03-19 15:47:59,284: INFO/MainProcess] Task backend.tasks.analyze_drawing_task[81976626-5ca2-485a-a7a4-20ee97cc24bc] received
+[2026-03-19 15:48:18,527: INFO/ForkPoolWorker-8] Task backend.tasks.analyze_drawing_task[81976626-5ca2-485a-a7a4-20ee97cc24bc] succeeded in 19.236374394007726s: {'status': 'success', 'result': {'file_name': 'SK25.36-L3-BSBHJ-08-034-a10ee0be-7c39-4a34-bd42-440b958a57f6.jpg', 'status': '✅ 成功', 'part_name': '限位块', 'material': '#45', 'surface_treatment': '镀化学镍', 'process': ['数车', '钻床', '攻牙机', '表面处理'], 'quantity': 1.0, 'unit_price': 18.57, 'total_price': 18.57, 'confidence': None, 'notes': '触发轨道B：新零件。参考历史件SK25.36-L3-HJXZ-04-029，该件为齿轮限位杆，含数车与表面处理工序。本件为矩形限位块，结构更简单但有四个沉头孔和两个通孔，需钻孔及攻丝，增加钻床与攻牙机工时。尺寸较小，毛坯重量0.11kg，与参考件相近。结合图纸要求进行调质及镀化学镍处理，故热处理与表面处理重量均按全重计入。', 'heat_treatment': '调质', 'weight': '0.11 kg', '_detail': {'raw_material_cost': 0.66, 'machining_cost': 17.2, 'surface_cost': 0.71, 'material_spec': '#45', 'weight': '0.11 kg', 'hours': '0.33 h', 'mat_rate': '6.0 元/kg', 'surf_rate': '4.5 元/kg', 'machining_breakdown': [...], 'surf_breakdown': [...]}, 'missing_items': {'materials': [...], 'machining': [...], 'outsource': [...]}, '_raw_response': {'result': '{
+"matched_part_id": "SK25.36-L3-BSBHJ-08-034",
+"part_name": "限位块",
+"material": "#45",
+"process": ["数车", "钻床", "攻牙机",...'}, ...}}

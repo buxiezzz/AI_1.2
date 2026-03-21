@@ -32,5 +32,6 @@ fi
 # 额外防漏杀手段
 pkill -f 'uvicorn backend.main:app' 2>/dev/null || true
 pkill -f 'vite' 2>/dev/null || true
+pkill -f 'celery' 2>/dev/null || true
 
 echo "🟢 清理完毕。"
