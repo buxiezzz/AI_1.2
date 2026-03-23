@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional
+from datetime import datetime
 
 class RateBase(BaseModel):
     name: str
@@ -14,6 +15,7 @@ class MaterialUpdate(MaterialCreate):
 
 class MaterialResponse(MaterialCreate):
     id: int
+    created_at: Optional[datetime] = None
     class Config:
         from_attributes = True
 
@@ -25,5 +27,6 @@ class RateUpdate(RateBase):
 
 class RateResponse(RateBase):
     id: int
+    created_at: Optional[datetime] = None
     class Config:
         from_attributes = True

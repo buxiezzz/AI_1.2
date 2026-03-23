@@ -27,6 +27,24 @@ def run_db_migrations():
         except Exception as e:
             print(f"❌ 补丁执行失败: {e}")
 
+    # 🚀 费率表 created_at 字段状态热补丁
+    for table_name in ["lib_materials", "lib_machining", "lib_outsource"]:
+        try:
+            with engine.connect() as conn:
+                conn.execute(text(f"SELECT created_at FROM {table_name} LIMIT 1"))
+        except Exception:
+            try:
+                print(f"⚠️  正在为 {table_name} 增加 created_at 字段...")
+                with engine.connect() as conn:
+                    # 获取当前北京时间供存量数据填充（选做，不填默认为 NULL）
+                    from datetime import datetime
+                    now_str = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+                    conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN created_at DATETIME DEFAULT '{now_str}'"))
+                    conn.commit()
+                print(f"✅ {table_name} 补丁执行成功")
+            except Exception as e:
+                print(f"❌ {table_name} 补丁执行失败: {e}")
+
 run_db_migrations()
 
 app = FastAPI(title="AI Part Pricing API")

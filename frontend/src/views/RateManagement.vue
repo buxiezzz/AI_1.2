@@ -12,14 +12,23 @@
             </el-upload>
             <el-button @click="handleExport" icon="Download">导出</el-button>
             <el-button type="primary" icon="Plus" @click="openAddDialog">新增材料</el-button>
+            <el-button type="danger" plain icon="Delete" :disabled="selectedIds.length === 0" @click="handleBatchDelete">批量删除</el-button>
           </div>
-          <el-table :data="filteredMaterials" border stripe class="rounded-lg overflow-hidden" v-loading="loading">
+          <el-table :data="filteredMaterials" border stripe class="rounded-lg overflow-hidden" v-loading="loading" @selection-change="handleSelectionChange">
+            <el-table-column type="selection" width="50" align="center" />
             <el-table-column type="index" label="序号" width="65" align="center" />
             <el-table-column prop="name" label="材料名称" sortable />
             <el-table-column prop="spec" label="规格/牌号" sortable />
             <el-table-column prop="unit" label="单位" width="100" sortable />
             <el-table-column prop="price" label="单价(元)" width="120" sortable>
               <template #default="scope">¥ {{ scope.row.price.toFixed(2) }}</template>
+            </el-table-column>
+            <el-table-column prop="created_at" label="创建时间" width="170" sortable>
+              <template #default="scope">
+                <span class="text-gray-400 text-xs">
+                  {{ scope.row.created_at ? new Date(scope.row.created_at).toLocaleString('zh-CN', {hour12:false}) : '-' }}
+                </span>
+              </template>
             </el-table-column>
             <el-table-column label="操作" width="100" align="center">
               <template #default="scope">
@@ -39,13 +48,22 @@
             </el-upload>
             <el-button @click="handleExport" icon="Download">导出</el-button>
             <el-button type="primary" icon="Plus" @click="openAddDialog">新增工时项</el-button>
+            <el-button type="danger" plain icon="Delete" :disabled="selectedIds.length === 0" @click="handleBatchDelete">批量删除</el-button>
           </div>
-          <el-table :data="filteredMachining" border stripe class="rounded-lg overflow-hidden" v-loading="loading">
+          <el-table :data="filteredMachining" border stripe class="rounded-lg overflow-hidden" v-loading="loading" @selection-change="handleSelectionChange">
+            <el-table-column type="selection" width="50" align="center" />
             <el-table-column type="index" label="序号" width="65" align="center" />
             <el-table-column prop="name" label="工序名称" sortable />
             <el-table-column prop="unit" label="单位" width="120" sortable />
             <el-table-column prop="price" label="单价(元/小时)" width="150" sortable>
               <template #default="scope">¥ {{ scope.row.price.toFixed(2) }}</template>
+            </el-table-column>
+            <el-table-column prop="created_at" label="创建时间" width="170" sortable>
+              <template #default="scope">
+                <span class="text-gray-400 text-xs">
+                  {{ scope.row.created_at ? new Date(scope.row.created_at).toLocaleString('zh-CN', {hour12:false}) : '-' }}
+                </span>
+              </template>
             </el-table-column>
             <el-table-column label="操作" width="100" align="center">
               <template #default="scope">
@@ -65,14 +83,24 @@
             </el-upload>
             <el-button @click="handleExport" icon="Download">导出</el-button>
             <el-button type="primary" icon="Plus" @click="openAddDialog">新增外加工</el-button>
+            <el-button type="danger" plain icon="Delete" :disabled="selectedIds.length === 0" @click="handleBatchDelete">批量删除</el-button>
           </div>
-          <el-table :data="filteredOutsource" border stripe class="rounded-lg overflow-hidden" v-loading="loading">
+          <el-table :data="filteredOutsource" border stripe class="rounded-lg overflow-hidden" v-loading="loading" @selection-change="handleSelectionChange">
+            <el-table-column type="selection" width="50" align="center" />
             <el-table-column type="index" label="序号" width="65" align="center" />
             <el-table-column prop="name" label="工艺/处理名称" sortable />
             <el-table-column prop="unit" label="单位" width="120" sortable />
             <el-table-column prop="price" label="单价(元)" width="150" sortable>
               <template #default="scope">¥ {{ scope.row.price.toFixed(2) }}</template>
             </el-table-column>
+            <el-table-column prop="created_at" label="创建时间" width="170" sortable>
+              <template #default="scope">
+                <span class="text-gray-400 text-xs">
+                  {{ scope.row.created_at ? new Date(scope.row.created_at).toLocaleString('zh-CN', {hour12:false}) : '-' }}
+                </span>
+              </template>
+            </el-table-column>
+
             <el-table-column label="操作" width="100" align="center">
               <template #default="scope">
                 <el-button link type="primary" @click="handleEdit(scope.row)">编辑</el-button>
@@ -129,6 +157,35 @@ const materials = ref<any[]>([])
 const machining = ref<any[]>([])
 const outsource = ref<any[]>([])
 const searchQuery = ref('')
+const selectedIds = ref<any[]>([])
+
+const handleSelectionChange = (selection: any[]) => {
+  selectedIds.value = selection.map(item => item.id)
+}
+
+const handleBatchDelete = () => {
+  if (selectedIds.value.length === 0) return
+  ElMessageBox.confirm(`确定要批量删除选中的 ${selectedIds.value.length} 个条目吗？`, '警告', {
+    type: 'warning',
+    confirmButtonText: '确定',
+    cancelButtonText: '取消'
+  }).then(async () => {
+    try {
+      loading.value = true
+      await request.post('/rates/batch_delete', {
+        type: activeTab.value,
+        ids: selectedIds.value
+      })
+      ElMessage.success('批量删除成功')
+      selectedIds.value = []
+      fetchData()
+    } catch (err) {
+      ElMessage.error('批量删除失败')
+    } finally {
+      loading.value = false
+    }
+  })
+}
 
 const form = ref({
   id: null,
@@ -140,7 +197,9 @@ const form = ref({
 
 const fetchData = async () => {
   loading.value = true
+  selectedIds.value = [] // 切换 Tab 或 刷新 时清空选择
   try {
+
     if (activeTab.value === 'materials') {
       materials.value = await request.get('/rates/materials') as any
     } else if (activeTab.value === 'machining') {

@@ -7,6 +7,9 @@ class Settings(BaseSettings):
     API_TIMEOUT: int = 120
     DEMO_MODE: bool = True
     
+    # n8n Webhook 配置
+    N8N_WEBHOOK_URL: str = ""
+    
     # Celery & Redis 异步配置
     REDIS_URL: str = "redis://127.0.0.1:6379/0"
     UPLOAD_DIR: str = "data/uploads"

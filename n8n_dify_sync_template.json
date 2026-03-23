@@ -1,0 +1,150 @@
+{
+  "name": "核价系统 -> Dify 知识库自动同步",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pricing-sync",
+        "options": {}
+      },
+      "id": "e21c3b7a-1bd2-49af-ba1f-c9abfc1249b6",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        280,
+        300
+      ],
+      "webhookId": "pricing-sync-uuid-change-me"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.body.action }}",
+              "value2": "batch"
+            }
+          ]
+        }
+      },
+      "id": "063c1a2f-87a4-4a2b-92ee-1ff9f1406d20",
+      "name": "过滤器(过滤批量操作)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ],
+      "notes": "排除 batch 操作，暂不处理批量通知"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.item.json.body;\nconst action = body.action === 'create' ? '新增' : '更新';\nconst category = body.category;\nconst data = body.data;\n\nlet text_content = `【核价系统数据同步 - ${action}】\\n`;\n\nif (category === 'materials') {\n  text_content += `分类: 材料库\\n`;\n  text_content += `名称: ${data.name || ''}\\n`;\n  text_content += `规格/牌号: ${data.spec || ''}\\n`;\n  text_content += `单位: ${data.unit || 'kg'}\\n`;\n  text_content += `当前单价: ${data.price || 0} 元\\n`;\n} else if (category === 'machining') {\n  text_content += `分类: 工时/工序\\n`;\n  text_content += `项目名称: ${data.name || ''}\\n`;\n  text_content += `单位: ${data.unit || 'h'}\\n`;\n  text_content += `当前费率: ${data.price || 0} 元\\n`;\n} else if (category === 'outsource') {\n  text_content += `分类: 外加工\\n`;\n  text_content += `项目名称: ${data.name || ''}\\n`;\n  text_content += `单位: ${data.unit || 'kg'}\\n`;\n  text_content += `当前费率: ${data.price || 0} 元\\n`;\n}\n\ntext_content += `\\n(同步时间: ${new Date().toLocaleString()})`;\n\nreturn {\n  document_name: `核价同步_${category}_${data.name || '未知'}_${Date.now()}`,\n  document_text: text_content\n};"
+      },
+      "id": "2e81119b-ab84-44b4-a215-ff55e9ea2da9",
+      "name": "格式化文本",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.dify.ai/v1/datasets/YOUR_DATASET_ID_HERE/document/create-by-text",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_DIFY_DATASET_API_KEY_HERE"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "name",
+              "value": "={{ $json.document_name }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.document_text }}"
+            },
+            {
+              "name": "indexing_technique",
+              "value": "high_quality"
+            },
+            {
+              "name": "process_rule",
+              "value": "{\"mode\": \"automatic\"}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1dcf35a5-6fd8-46cb-bdec-b1e7fdd745b5",
+      "name": "发送至 Dify Dataset",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        940,
+        320
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "过滤器(过滤批量操作)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "过滤器(过滤批量操作)": {
+      "main": [
+        null,
+        [
+          {
+            "node": "格式化文本",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "格式化文本": {
+      "main": [
+        [
+          {
+            "node": "发送至 Dify Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "f9b8c0a1-d7e2-4c2b-8a1a-c7c8b0c9e6d1",
+  "id": "d0e1b2a3-f1c2-4b2a-9a1b-c3d4e5f6g7h8",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

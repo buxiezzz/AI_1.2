@@ -174,8 +174,13 @@ async def recalculate(data: dict = Body(...)):
             except: pass
         surf_c = round(surf_cost_total, 2)
         
+        # 4.5 提取钣金费和特殊工序费（人工修正重算）
+        sheet_metal_c  = float(detail.get("sheet_metal_cost") or 0.0)
+        special_proc_c = float(detail.get("special_process_cost") or 0.0)
+        
         # 5. 单价及总价汇总
-        unit_price = round(raw_mat_c + mach_c + surf_c, 2)
+        unit_price = round(raw_mat_c + mach_c + surf_c + sheet_metal_c + special_proc_c, 2)
+
         total_price = round(unit_price * qty, 2)
         
         # 6. 覆盖并写回 data 字典结构

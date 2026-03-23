@@ -204,6 +204,30 @@
                 <div class="text-right mt-1.5 text-xs font-bold text-red-600">外加工合计: ¥ {{ result._detail.surface_cost?.toFixed(2) }}</div>
               </div>
 
+              <!-- 4. 钣金与特殊工序费 (含税) -->
+              <div v-if="result._detail.sheet_metal_cost || result._detail.special_process_cost" class="bg-slate-50/80 p-3 rounded-lg border border-slate-100">
+                <div class="text-xs font-bold text-slate-500 mb-2 flex items-center gap-1">
+                  <span>🔨 其他杂费（含税）</span>
+                </div>
+                <div class="space-y-1.5 text-xs text-slate-600 px-1">
+                  <div v-if="result._detail.sheet_metal_cost" class="flex justify-between items-center">
+                    <span class="flex items-center gap-1">🛠️ 钣金加工费</span>
+                    <div class="flex items-center gap-1">
+                      <el-input-number v-model="result._detail.sheet_metal_cost" :controls="false" size="small" class="w-16" />
+                      <span class="font-bold text-slate-800">元</span>
+                    </div>
+                  </div>
+                  <div v-if="result._detail.special_process_cost" class="flex justify-between items-center">
+                    <span class="flex items-center gap-1">🔬 特殊工序费</span>
+                    <div class="flex items-center gap-1">
+                      <el-input-number v-model="result._detail.special_process_cost" :controls="false" size="small" class="w-16" />
+                      <span class="font-bold text-slate-800">元</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+
             </div>
           </div>
         </el-card>

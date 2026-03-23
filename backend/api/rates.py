@@ -4,6 +4,7 @@ from db.session import get_db
 from models.rate import Material, MachiningRate, OutsourceRate
 from schemas.rate import MaterialCreate, MaterialResponse, RateCreate, RateResponse
 from typing import List
+from services.webhook import send_n8n_webhook
 
 router = APIRouter()
 
@@ -136,6 +137,7 @@ def create_material(item: MaterialCreate, db: Session = Depends(get_db)):
     db.add(db_item)
     db.commit()
     db.refresh(db_item)
+    send_n8n_webhook("create", "materials", db_item)
     return db_item
 
 @router.put("/materials/{item_id}", response_model=MaterialResponse)
@@ -146,6 +148,7 @@ def update_material(item_id: int, item: MaterialCreate, db: Session = Depends(ge
     for k, v in item.dict().items():
         setattr(db_item, k, v)
     db.commit()
+    send_n8n_webhook("update", "materials", db_item)
     return db_item
 
 @router.delete("/materials/{item_id}")
@@ -168,6 +171,7 @@ def create_machining(item: RateCreate, db: Session = Depends(get_db)):
     db.add(db_item)
     db.commit()
     db.refresh(db_item)
+    send_n8n_webhook("create", "machining", db_item)
     return db_item
 
 @router.put("/machining/{item_id}", response_model=RateResponse)
@@ -178,6 +182,7 @@ def update_machining(item_id: int, item: RateCreate, db: Session = Depends(get_d
     for k, v in item.dict().items():
         setattr(db_item, k, v)
     db.commit()
+    send_n8n_webhook("update", "machining", db_item)
     return db_item
 
 @router.delete("/machining/{item_id}")
@@ -200,6 +205,7 @@ def create_outsource(item: RateCreate, db: Session = Depends(get_db)):
     db.add(db_item)
     db.commit()
     db.refresh(db_item)
+    send_n8n_webhook("create", "outsource", db_item)
     return db_item
 
 @router.put("/outsource/{item_id}", response_model=RateResponse)
@@ -210,6 +216,7 @@ def update_outsource(item_id: int, item: RateCreate, db: Session = Depends(get_d
     for k, v in item.dict().items():
         setattr(db_item, k, v)
     db.commit()
+    send_n8n_webhook("update", "outsource", db_item)
     return db_item
 
 @router.delete("/outsource/{item_id}")
@@ -267,7 +274,40 @@ def batch_add_rates(data: dict = Body(...), db: Session = Depends(get_db)):
             
     try:
         db.commit()
+        # 批量操作只在外抛新增了数据的才发通知
+        if added_count > 0:
+            send_n8n_webhook("batch", "all", {"mats": len(mats), "machs": len(machs), "outs": len(outs), "added": added_count})
         return {"success": True, "message": f"成功补充 {added_count} 项到系统库"}
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"写入失败: {str(e)}")
+
+@router.post("/batch_delete")
+def batch_delete_rates(data: dict = Body(...), db: Session = Depends(get_db)):
+    """
+    批量删除费率项
+    """
+    type_str = data.get("type")
+    ids = data.get("ids", [])
+    
+    if not type_str or not ids:
+        raise HTTPException(status_code=400, detail="缺少参数 type 或 ids")
+        
+    if type_str == "materials":
+        model = Material
+    elif type_str == "machining":
+        model = MachiningRate
+    elif type_str == "outsource":
+        model = OutsourceRate
+    else:
+        raise HTTPException(status_code=400, detail="无效的数据类型")
+        
+    try:
+        db.query(model).filter(model.id.in_(ids)).delete(synchronize_session=False)
+        db.commit()
+        send_n8n_webhook("delete_batch", type_str, {"ids": ids})
+        return {"success": True, "message": f"成功删除 {len(ids)} 项"}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"删除失败: {str(e)}")
+

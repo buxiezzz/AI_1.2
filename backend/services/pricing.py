@@ -15,6 +15,8 @@ _FIELD_ALIASES = {
     "confidence":        ["confidence", "置信度", "score", "certainty"],
     "notes":             ["notes", "备注", "remark", "comment", "说明"],
     "heat_treatment":    ["heat_treatment_type", "heat_treatment", "热处理", "heat", "quenching", "淬火", "调质"],
+    "sheet_metal_cost":  ["sheet_metal_cost", "钣金费", "钣金", "sheet_metal"],
+    "special_process_cost": ["special_process_cost", "特殊工序费", "特殊工序", "special_process"],
 }
 
 def parse_dify_response(
@@ -197,7 +199,11 @@ def parse_dify_response(
         mach_c    = round(mach_total_cost, 2)
         surf_c    = round(surf_cost_total, 2)
         
-        unit_price = round(raw_mat_c + mach_c + surf_c, 2)
+        # 提取钣金与特殊工序费（含税）
+        sheet_metal_c  = float(_get(["sheet_metal_cost", "钣金费", "钣金"], 0.0) or 0.0)
+        special_proc_c = float(_get(["special_process_cost", "特殊工序费", "特殊工序"], 0.0) or 0.0)
+        
+        unit_price = round(raw_mat_c + mach_c + surf_c + sheet_metal_c + special_proc_c, 2)
         result["unit_price"] = unit_price
         
         qty = result.get("quantity") or 1
@@ -209,6 +215,8 @@ def parse_dify_response(
             "raw_material_cost": raw_mat_c,
             "machining_cost":    mach_c,
             "surface_cost":      surf_c,
+            "sheet_metal_cost":  sheet_metal_c,
+            "special_process_cost": special_proc_c,
             "material_spec":     result.get("material", "未知材质"),
             "weight":            f"{weight_kg} kg",
             "hours":             f"{round(total_hours, 2)} h",
@@ -218,6 +226,7 @@ def parse_dify_response(
             "surf_breakdown":    surf_breakdown,
         }
         result["missing_items"] = missing_items
+
     except Exception as e:
         print(f"算价引擎执行出错: {e}")
         result["unit_price"] = result.get("unit_price") or 0

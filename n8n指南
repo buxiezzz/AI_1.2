@@ -1,0 +1,44 @@
+n8n 知识库同步功能验证指南
+已完成核价系统到 Dify 知识库的 n8n 同步链路改造。
+
+变更内容
+在后端核心配置 
+core/config.py
+ 和 
+.env
+ 中增加了 N8N_WEBHOOK_URL 环境变量。
+新增了 
+services/webhook.py
+ 服务模块用于异步、防阻塞地发送数据到 n8n。
+在 
+api/rates.py
+ 的增、改接口中（包括批量导入）接入了 Webhook 发送逻辑。
+生成了预制的 n8n 工作流模版文件：
+n8n_dify_sync_template.json
+测试与配置说明
+为了让整个流程生效，请按照以下步骤进行配置：
+
+1. 导入 n8n 工作流
+打开您的 n8n 面板。
+右上方点击 Import from File...，选择本项目根目录下的 
+n8n_dify_sync_template.json
+ 文件进行导入。
+导入后，双击最后一个节点 发送至 Dify Dataset：
+将 URL 里的 YOUR_DATASET_ID_HERE 替换为您的 Dify 知识库 ID（在 Dify 后台 URL 中可见）。
+将 Authorization Header 里的 YOUR_DIFY_DATASET_API_KEY_HERE 替换为知识库的 API Key。
+双击第一个节点 Webhook：
+复制生成的 Test URL 或 Production Webhook URL。
+在 n8n 右上角将该工作流设置为 Active (启用)。
+2. 配置核价系统后台
+将刚才复制的 Webhook URL 填入到系统后端的 
+.env
+ 文件中：
+
+env
+N8N_WEBHOOK_URL=http://your-n8n-domain.com/webhook/pricing-sync-uuid-change-me
+提示：如果是 Test URL，记得在 n8n 中点击 Listen 并发测试请求；之后请务必换成 Production URL。
+
+3. 数据同步测试
+在核价系统网页前端，进入【基础数据设置】中的材料库、工时、外加工作任意修改或新增。
+观察 n8n 界面中 Execution 记录是否成功执行。
+登录 Dify 知识库后台，查看是否自动生成了以诸如 核价同步_materials_xxx 命名的对应文本文档。
