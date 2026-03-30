@@ -27,6 +27,7 @@
         
         <el-checkbox v-model="showArchivedOnly" @change="fetchHistory" class="ml-4">只看已归档记录</el-checkbox>
         <el-button type="warning" icon="FolderChecked" :disabled="selectedIds.length === 0" @click="handleBatchArchive" class="ml-2">批量归档</el-button>
+        <el-button type="success" icon="Memo" :disabled="selectedIds.length === 0" @click="handleBatchExport" class="ml-2">📑 导出选中明细</el-button>
 
         <el-button type="info" icon="Refresh" @click="fetchHistory" class="ml-auto">刷新</el-button>
       </div>
@@ -126,8 +127,8 @@
               <div class="text-xs font-bold text-slate-500 mb-1">🎨 表面处理/热处理明细</div>
               <el-table :data="parsedDetail.surf_breakdown" size="small" border stripe class="rounded overflow-hidden" v-if="parsedDetail.surf_breakdown?.length">
                 <el-table-column prop="name" label="处理项" />
-                <el-table-column prop="rate" label="单价(/kg)" width="75" align="center" />
                 <el-table-column prop="kg" label="用量" width="60" align="center" />
+                <el-table-column prop="rate" label="单价(/kg)" width="75" align="center" />
                 <el-table-column prop="cost" label="小计" width="80" align="right" />
               </el-table>
               <div v-else class="text-xs text-slate-400 text-center py-2">无表面处理杂项</div>
@@ -246,6 +247,47 @@ const handleBatchArchive = async () => {
     fetchHistory()
   } catch (err) {
     ElMessage.error('批量归档失败')
+  }
+}
+
+const handleBatchExport = async () => {
+  if (selectedIds.value.length === 0) return
+  
+  try {
+    // 1. 从数据源中提取选中项的原始 JSON 数据
+    const exportData = historyList.value
+      .filter(h => selectedIds.value.includes(h.id))
+      .map(h => {
+        try {
+          const parsed = JSON.parse(h.raw_json)
+          // 只有包含 _detail 的记录才是有意义的明细记录
+          if (parsed && typeof parsed === 'object') {
+            return parsed
+          }
+          return null
+        } catch (e) {
+          return null
+        }
+      })
+      .filter(d => d !== null)
+
+    if (exportData.length === 0) {
+      ElMessage.warning('选中的记录中不包含明细数据（可能是旧版本记录）')
+      return
+    }
+
+    // 2. 调用后端通用明细导出接口
+    const response = await request.post('/pricing/export_details', exportData, { responseType: 'blob' })
+    const url = window.URL.createObjectURL(response as unknown as Blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', '历史核价明细汇总.xlsx')
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    ElMessage.success('历史明细导出成功！')
+  } catch (err) {
+    ElMessage.error('导出历史明细失败')
   }
 }
 

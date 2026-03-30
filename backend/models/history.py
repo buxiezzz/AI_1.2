@@ -15,6 +15,7 @@ class PricingHistory(Base):
     unit_price = Column(Float)
     total_price = Column(Float)
     weight = Column(String)
+    net_weight = Column(String)
     machining_hours = Column(Text)
     notes = Column(Text)
     raw_json = Column(Text)

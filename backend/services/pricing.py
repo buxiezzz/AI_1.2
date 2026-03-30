@@ -17,6 +17,9 @@ _FIELD_ALIASES = {
     "heat_treatment":    ["heat_treatment_type", "heat_treatment", "热处理", "heat", "quenching", "淬火", "调质"],
     "sheet_metal_cost":  ["sheet_metal_cost", "钣金费", "钣金", "sheet_metal"],
     "special_process_cost": ["special_process_cost", "特殊工序费", "特殊工序", "special_process"],
+    "gross_weight":      ["gross_weight", "毛重", "total_weight", "weight", "估算重量"],
+    "net_weight":        ["net_weight", "净重", "finished_weight", "零件重量"],
+    "utilization":       ["utilization_rate", "material_ratio", "利用率", "材料比", "出材率"],
 }
 
 def parse_dify_response(
@@ -211,6 +214,35 @@ def parse_dify_response(
         except: qty = 1
         result["total_price"] = round(unit_price * qty, 2)
         
+        # 优先从 Dify 原始字段提取毛重、净重与利用率
+        gross_w = _get(_FIELD_ALIASES["gross_weight"], weight_kg)
+        net_w   = _get(_FIELD_ALIASES["net_weight"], None)
+        util    = _get(_FIELD_ALIASES["utilization"], None)
+        
+        # 格式化处理
+        try: 
+            gw = float(str(gross_w).replace("kg", "").strip())
+        except: gw = weight_kg
+        
+        try:
+            if util:
+                ur = float(str(util).replace("%", "").strip())
+                if ur > 1: ur /= 100.0
+            else: ur = 1.0 # 如果没传比例，默认 1.0
+        except: ur = 1.0
+
+        try:
+            if net_w:
+                nw = float(str(net_w).replace("kg", "").strip())
+            else:
+                nw = round(gw * ur, 2) if ur < 1.0 else gw
+        except: 
+            nw = gw
+
+        # 如果 Dify 没传比例但传了两个不同的重量，反推比例
+        if not util and gw > 0 and nw > 0 and nw != gw:
+            ur = round(nw / gw, 2)
+
         result["_detail"] = {
             "raw_material_cost": raw_mat_c,
             "machining_cost":    mach_c,
@@ -218,7 +250,9 @@ def parse_dify_response(
             "sheet_metal_cost":  sheet_metal_c,
             "special_process_cost": special_proc_c,
             "material_spec":     result.get("material", "未知材质"),
-            "weight":            f"{weight_kg} kg",
+            "weight":            f"{gw} kg",
+            "net_weight":        f"{nw} kg",
+            "utilization_rate":  f"{round(ur*100, 1)}%",
             "hours":             f"{round(total_hours, 2)} h",
             "mat_rate":          f"{mat_rate} 元/kg",
             "surf_rate":         f"{surf_breakdown[0]['rate']} 元/kg" if surf_breakdown else "0.0 元/kg",

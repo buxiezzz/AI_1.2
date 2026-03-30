@@ -60,8 +60,9 @@
             <div class="text-xs text-slate-400">合计总价</div>
             <div class="text-red-500 font-bold mt-1">¥ {{ totalSum.toFixed(2) }}</div>
           </div>
-          <div class="col-span-2 flex items-center justify-end">
+          <div class="col-span-2 flex items-center justify-end gap-2">
             <el-button type="success" icon="Download" @click="exportBom">📥 导出 BOM (Excel)</el-button>
+            <el-button type="primary" icon="Memo" @click="exportDetails">📑 导出明细 (Excel)</el-button>
           </div>
         </div>
 
@@ -120,14 +121,18 @@
               <div class="text-xs font-bold text-slate-500 mb-1">📦 材料费明细</div>
               <el-table :data="[{ spec: selectedRow._detail.material_spec, weight: selectedRow._detail.weight, rate: selectedRow._detail.mat_rate_num, cost: selectedRow._detail.raw_material_cost }]" size="small" border stripe class="rounded overflow-hidden">
                 <el-table-column prop="spec" label="材质牌号" />
-                <el-table-column prop="weight" label="估算重量" width="75" align="center" />
+                <el-table-column label="估算重量" width="85" align="center">
+                  <template #default>
+                    <el-input-number v-model="selectedRow._detail.weight_num" :controls="false" size="small" class="w-full" />
+                  </template>
+                </el-table-column>
                 <el-table-column label="单耗(/kg)" width="85" align="center">
                   <template #default>
                     <el-input-number v-model="selectedRow._detail.mat_rate_num" :controls="false" size="small" class="w-full" />
                   </template>
                 </el-table-column>
                 <el-table-column label="小计" width="80" align="right">
-                  <template #default="scope">¥ {{ (parseFloat(scope.row.weight) * selectedRow._detail.mat_rate_num || 0).toFixed(2) }}</template>
+                  <template #default>¥ {{ (parseFloat(selectedRow._detail.weight_num) * selectedRow._detail.mat_rate_num || 0).toFixed(2) }}</template>
                 </el-table-column>
               </el-table>
             </div>
@@ -159,14 +164,14 @@
               <div class="text-xs font-bold text-slate-500 mb-1">🎨 表面处理/热处理明细</div>
               <el-table :data="selectedRow._detail.surf_breakdown" size="small" border stripe class="rounded overflow-hidden" v-if="selectedRow._detail.surf_breakdown?.length">
                 <el-table-column prop="name" label="处理项" />
-                <el-table-column label="单价(/kg)" width="85" align="center">
-                  <template #default="scope">
-                    <el-input-number v-model="scope.row.rate" :controls="false" size="small" class="w-full" />
-                  </template>
-                </el-table-column>
                 <el-table-column label="用量" width="85" align="center">
                   <template #default="scope">
                     <el-input-number v-model="scope.row.kg" :controls="false" size="small" class="w-full" />
+                  </template>
+                </el-table-column>
+                <el-table-column label="单价(/kg)" width="85" align="center">
+                  <template #default="scope">
+                    <el-input-number v-model="scope.row.rate" :controls="false" size="small" class="w-full" />
                   </template>
                 </el-table-column>
                 <el-table-column label="小计" width="80" align="right">
@@ -258,6 +263,7 @@ const pollStatus = (task: Task) => {
         const resData = resp.result
         if (resData._detail) {
           resData._detail.mat_rate_num = parseFloat(resData._detail.mat_rate?.replace('元/kg', '') || '0')
+          resData._detail.weight_num = parseFloat(resData._detail.weight?.replace('kg', '') || '0')
         }
         task.result = resData
         task.status = 'success'
@@ -342,6 +348,23 @@ const exportBom = async () => {
   }
 }
 
+const exportDetails = async () => {
+  if (results.value.length === 0) return
+  
+  try {
+    const response = await request.post('/pricing/export_details', results.value, { responseType: 'blob' })
+    const url = window.URL.createObjectURL(response as unknown as Blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', '零件核价明细汇总.xlsx')
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+  } catch (err) {
+    ElMessage.error('导出明细 Excel 失败')
+  }
+}
+
 const handleAddMissingRow = async () => {
   if (!selectedRow.value || !selectedRow.value.missing_items) return
   try {
@@ -373,6 +396,7 @@ const handleRecalculateRow = async () => {
   try {
     if (selectedRow.value._detail) {
       selectedRow.value._detail.mat_rate = `${selectedRow.value._detail.mat_rate_num || 0} 元/kg`
+      selectedRow.value._detail.weight = `${selectedRow.value._detail.weight_num || 0} kg`
     }
     const resp = await request.post('/pricing/recalculate', selectedRow.value) as any
     if (resp.status === 'success') {

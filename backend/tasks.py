@@ -85,6 +85,7 @@ def analyze_drawing_task(file_path: str, filename: str, content_type: str, dpi: 
             unit_price=float(result.get("unit_price") or 0),
             total_price=float(result.get("total_price") or 0),
             weight=str(weight or ""),
+            net_weight=str(detail.get("net_weight") or ""),
             machining_hours=str(mach_hours or ""),
             notes=str(result.get("notes") or ""),
             raw_json=json.dumps(result, ensure_ascii=False)

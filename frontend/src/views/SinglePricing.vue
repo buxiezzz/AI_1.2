@@ -143,14 +143,18 @@
                 </div>
                 <el-table :data="[{ spec: result._detail.material_spec, weight: result._detail.weight, rate: result._detail.mat_rate_num, cost: result._detail.raw_material_cost }]" size="small" border stripe class="rounded overflow-hidden">
                   <el-table-column prop="spec" label="材质牌号" />
-                  <el-table-column prop="weight" label="估算重量" width="75" align="center" />
+                  <el-table-column label="估算重量" width="85" align="center">
+                    <template #default>
+                      <el-input-number v-model="result._detail.weight_num" :controls="false" size="small" class="w-full" />
+                    </template>
+                  </el-table-column>
                   <el-table-column label="单耗(/kg)" width="95" align="center">
                     <template #default>
                       <el-input-number v-model="result._detail.mat_rate_num" :controls="false" size="small" class="w-full" />
                     </template>
                   </el-table-column>
                   <el-table-column label="小计" width="80" align="right">
-                    <template #default="scope">¥ {{ (parseFloat(scope.row.weight) * result._detail.mat_rate_num || 0).toFixed(2) }}</template>
+                    <template #default>¥ {{ (parseFloat(result._detail.weight_num) * result._detail.mat_rate_num || 0).toFixed(2) }}</template>
                   </el-table-column>
                 </el-table>
               </div>
@@ -186,7 +190,7 @@
                 </div>
                 <el-table :data="result._detail.surf_breakdown" size="small" border stripe class="rounded overflow-hidden" v-if="result._detail.surf_breakdown?.length">
                   <el-table-column prop="name" label="处理项" />
-                  <el-table-column label="重量" width="85" align="center">
+                  <el-table-column label="用量" width="85" align="center">
                     <template #default="scope">
                       <el-input-number v-model="scope.row.kg" :controls="false" size="small" class="w-full" />
                     </template>
@@ -300,6 +304,7 @@ const triggerAnalyze = async () => {
             const data = statusResp.result
             if (data._detail) {
               data._detail.mat_rate_num = parseFloat(data._detail.mat_rate?.replace('元/kg', '') || '0')
+              data._detail.weight_num = parseFloat(data._detail.weight?.replace('kg', '') || '0')
             }
             result.value = data
             form.material = data.material || ''
@@ -365,6 +370,7 @@ const handleRecalculate = async () => {
     result.value.quantity = form.quantity
     if (result.value._detail) {
       result.value._detail.mat_rate = `${result.value._detail.mat_rate_num || 0} 元/kg`
+      result.value._detail.weight = `${result.value._detail.weight_num || 0} kg`
     }
     const resp = await request.post('/pricing/recalculate', result.value) as any
     if (resp.status === 'success') {

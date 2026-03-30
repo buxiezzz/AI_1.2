@@ -65,6 +65,121 @@ async def export_bom(results: list = Body(...)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"导出失败: {str(e)}")
 
+@router.post("/export_details")
+async def export_details(results: list = Body(...)):
+    """接收核价明细列表，生成“一零件一横行”的平铺式深度核价表 (仿照用户图片样式)"""
+    import io
+    import pandas as pd
+    try:
+        # 1. 扫描所有结果，获取所有出现过的加工工序名称，保持出现顺序
+        all_stations = []
+        for r in results:
+            detail = r.get("_detail")
+            if not isinstance(detail, dict): detail = r
+            mach_breakdown = detail.get("machining_breakdown") or []
+            if isinstance(mach_breakdown, list):
+                for m in mach_breakdown:
+                    if isinstance(m, dict) and m.get("station"):
+                        st_name = m["station"]
+                        if st_name not in all_stations:
+                            all_stations.append(st_name)
+        
+        # 2. 构建平铺数据行
+        rows = []
+        for r in results:
+            filename = r.get("file_name", "")
+            partname = r.get("part_name", "")
+            material = r.get("material", "")
+            quantity = r.get("quantity", 1)
+            
+            detail = r.get("_detail")
+            if not isinstance(detail, dict): detail = r
+            
+            # --- 基础与材料信息与容错逻辑 ---
+            gw_raw = str(detail.get("weight", "")).replace("kg", "").strip()
+            if gw_raw in ("None", "nan", ""): gw_raw = "0"
+            
+            nw_raw = str(detail.get("net_weight", "")).replace("kg", "").strip()
+            util_raw = str(detail.get("utilization_rate", "90%")).replace("%", "").strip()
+            
+            # 补齐逻辑（针对缺少净重的旧数据）
+            if nw_raw in ("None", "nan", ""):
+                try:
+                    g_val = float(gw_raw)
+                    u_val = float(util_raw) / 100.0 if float(util_raw) > 1 else float(util_raw)
+                    nw_raw = str(round(g_val * u_val, 2))
+                except:
+                    nw_raw = gw_raw
+
+            row = {
+                "图号/文件名": filename,
+                "零件名称": partname,
+                "材质类型": detail.get("material_spec", material),
+                "数量": quantity,
+                "表面处理": r.get("surface_treatment", "") or detail.get("surface_treatment", ""),
+                "材料比": f"{util_raw}%" if "%" not in str(detail.get("utilization_rate","")) else detail.get("utilization_rate"), 
+                "毛重(KG)": gw_raw,
+                "净重(KG)": nw_raw,
+                "材料单价(元/kg)": str(detail.get("mat_rate", "")).replace("元/kg", "").strip(),
+                "材料费用": detail.get("raw_material_cost", 0),
+            }
+            
+            # --- 填充动态加工工序列 ---
+            for st in all_stations:
+                row[st] = 0 # 缺失则补 0
+            
+            mach_breakdown = detail.get("machining_breakdown") or []
+            if isinstance(mach_breakdown, list):
+                for m in mach_breakdown:
+                    if isinstance(m, dict) and m.get("station"):
+                        row[m["station"]] = m.get("cost", 0)
+            
+            # --- 填充汇总项 ---
+            # 尝试从 surf_breakdown 提取热处理费（如果有）
+            heat_treat_cost = 0
+            surf_breakdown = detail.get("surf_breakdown") or []
+            if isinstance(surf_breakdown, list):
+                for s in surf_breakdown:
+                    if isinstance(s, dict) and ("热处理" in s.get("name", "") or "淬火" in s.get("name", "")):
+                        heat_treat_cost += s.get("cost", 0)
+
+            row.update({
+                "钣金费": detail.get("sheet_metal_cost", 0),
+                "特殊工序费": detail.get("special_process_cost", 0),
+                "加工费汇总": detail.get("machining_cost", 0),
+                "热处理费": heat_treat_cost,
+                "表面处理费": detail.get("surface_cost", 0) - heat_treat_cost if heat_treat_cost > 0 else detail.get("surface_cost", 0),
+                "合计单价": r.get("unit_price", 0),
+                "总价金额": r.get("total_price", 0),
+                "备注": r.get("notes", "")
+            })
+            
+            rows.append(row)
+
+        # 3. 确定最终列顺序
+        base_cols = ["图号/文件名", "零件名称", "材质类型", "数量", "表面处理", "材料比", "毛重(KG)", "净重(KG)", "材料单价(元/kg)", "材料费用"]
+        summary_cols = ["钣金费", "特殊工序费", "加工费汇总", "热处理费", "表面处理费", "合计单价", "总价金额", "备注"]
+        final_cols = base_cols + all_stations + summary_cols
+
+        df = pd.DataFrame(rows)
+        if not df.empty:
+            df = df.reindex(columns=final_cols)
+
+        output = io.BytesIO()
+        with pd.ExcelWriter(output, engine="openpyxl") as writer:
+            df.to_excel(writer, index=False, sheet_name="核价明细表")
+            
+        return Response(
+            content=output.getvalue(),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": "attachment; filename=Deep_Pricing_Report.xlsx"}
+        )
+    except Exception as e:
+        import traceback
+        print(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=f"图片样式导出失败: {str(e)}")
+
+
 @router.post("/analyze")
 async def analyze_drawing(
     file: UploadFile = File(...),
